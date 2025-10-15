@@ -1,0 +1,3809 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Seguimiento - Balonmano</title>
+    <!-- jsPDF para exportar a PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- html2pdf.js para exportar HTML a PDF manteniendo formato -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #2980b9 0%, #2471a3 100%);
+        min-height: 100dvh;
+        padding: 4px; /* Reducción de padding */
+        color: #333;
+        font-size: 11px; /* Fuente ligeramente más pequeña globalmente */
+        overflow: hidden; /* **CRÍTICO: Elimina el scroll del body** */
+    }
+
+    .container {
+        max-width: 1800px;
+        margin: 0 auto;
+        background: rgba(255, 255, 255, 0.95);
+        border-radius: 12px;
+        box-shadow: 0 12px 25px rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(10px);
+        overflow: hidden; /* Asegura que no haya scroll en el contenedor */
+        height: calc(100dvh - 8px); /* Ajustado para el padding del body */
+        display: flex;
+        flex-direction: column;
+        padding: 4px; /* Reducción de padding */
+    }
+
+    .header {
+        background: linear-gradient(135deg, #c0392b, #d35400);
+        color: white;
+        text-align: center;
+        padding: 8px; /* Reducción de padding */
+        flex-shrink: 0;
+    }
+
+    .header h1 {
+        font-size: 1.3rem; /* Reducción de fuente */
+        margin-bottom: 2px;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .header p {
+        font-size: 10px; /* Reducción de fuente */
+        opacity: 0.9;
+    }
+
+    /* PANTALLA DE CONFIGURACIÓN INICIAL */
+    .setup-screen {
+        padding: 15px; /* Reducción de padding */
+        display: block;
+        overflow-y: hidden; /* **CRÍTICO: Elimina el scroll del setup** */
+        flex: 1; /* Ocupa espacio vertical restante */
+    }
+
+    .setup-screen.hidden {
+        display: none;
+    }
+
+    .setup-section {
+        background: linear-gradient(135deg, #ecf0f1, #2980b9);
+        border-radius: 10px; /* Reducción de radio */
+        padding: 15px; /* Reducción de padding */
+        margin-bottom: 15px;
+        color: white;
+    }
+
+    .setup-section h2 {
+        font-size: 1.2rem;
+        margin-bottom: 15px;
+        text-align: center;
+        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .players-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); /* Min ancho ligeramente reducido */
+        gap: 10px; /* Reducción de gap */
+        margin-bottom: 10px;
+    }
+
+    .player-input {
+        background: rgba(255, 255, 255, 0.9);
+        padding: 10px; /* Reducción de padding */
+        border-radius: 8px;
+        color: #333;
+    }
+
+    .player-input h4 {
+        color: #2980b9;
+        margin-bottom: 8px;
+        text-align: center;
+        font-size: 0.8rem;
+    }
+
+    .input-row {
+        display: flex;
+        gap: 6px; /* Reducción de gap */
+        align-items: center;
+        width: 100%;
+    }
+
+    .input-row input {
+        padding: 4px 6px; /* Reducción de padding */
+        border: 2px solid #ddd;
+        border-radius: 6px;
+        font-size: 10px; /* Reducción de fuente */
+        box-sizing: border-box;
+    }
+
+    .input-row input[type="number"] {
+        width: 45px; /* Reducción de ancho */
+        min-width: 45px;
+        text-align: center;
+        font-weight: bold;
+        background: #f8f9fa;
+        flex-shrink: 0;
+    }
+
+    .input-row input[type="text"] {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .input-row input:focus {
+        border-color: #2980b9;
+        outline: none;
+        box-shadow: 0 0 8px rgba(9, 132, 227, 0.3);
+    }
+
+    .start-btn {
+        background: linear-gradient(135deg, #27ae60, #1abc9c);
+        color: white;
+        border: none;
+        padding: 12px 25px; /* Reducción de padding */
+        font-size: 14px; /* Reducción de fuente */
+        font-weight: bold;
+        border-radius: 8px; /* Reducción de radio */
+        cursor: pointer;
+        display: block;
+        margin: 20px auto; /* Reducción de margin */
+        transition: all 0.3s ease;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .start-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(0, 184, 148, 0.4);
+    }
+
+    .start-btn:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+    }
+
+    /* PANTALLA PRINCIPAL DEL JUEGO */
+    .game-screen {
+        display: none;
+        flex: 1;
+        overflow: hidden;
+    }
+
+    .game-screen.active {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .game-content {
+        display: grid;
+        grid-template-columns: 200px 1fr 200px; /* Ancho fijo ligeramente reducido para desktop */
+        gap: 8px; /* Reducción de gap */
+        flex: 1;
+        padding: 8px; /* Reducción de padding */
+        overflow: hidden; /* Asegura que no haya scroll en el contenido principal */
+    }
+
+    /* COLUMNA IZQUIERDA - JUGADORES */
+    .left-column {
+        display: flex;
+        flex-direction: column;
+        gap: 8px; /* Reducción de gap */
+        overflow-y: hidden; /* **CRÍTICO: Elimina el scroll de jugadores** */
+    }
+
+    .players-section {
+        background: linear-gradient(135deg, #ecf0f1, #2980b9);
+        border-radius: 8px; /* Reducción de radio */
+        padding: 10px; /* Reducción de padding */
+        flex: 1;
+        min-height: 0;
+    }
+
+    .players-section h3 {
+        color: white;
+        margin-bottom: 8px; /* Reducción de margin */
+        font-size: 0.9rem; /* Reducción de fuente */
+        text-align: center;
+    }
+
+    .players-grid-game {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 5px; /* Reducción de gap */
+        margin-bottom: 8px;
+    }
+
+    .player-btn {
+        background: rgba(255, 255, 255, 0.9);
+        border: none;
+        border-radius: 6px; /* Reducción de radio */
+        padding: 6px 3px; /* Reducción de padding */
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 9px; /* Reducción de fuente */
+        font-weight: bold;
+        text-align: center;
+        color: #333;
+        border: 2px solid transparent;
+    }
+
+    .player-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .player-btn.selected {
+        border-color: #c0392b;
+        background: #fff;
+        box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4);
+    }
+
+    .player-btn .dorsal {
+        font-size: 12px; /* Reducción de fuente */
+        font-weight: bold;
+        color: #2980b9;
+        margin-bottom: 2px;
+    }
+
+    .player-btn .name {
+        font-size: 8px; /* Reducción de fuente */
+        color: #666;
+    }
+
+    .goalkeepers-section {
+        background: linear-gradient(135deg, #ecf0f1, #95a5a6);
+        border-radius: 8px;
+        padding: 10px;
+    }
+
+    .goalkeepers-section h3 {
+        color: white;
+        margin-bottom: 8px;
+        font-size: 0.8rem;
+        text-align: center;
+    }
+
+    .goalkeeper-btn {
+        background: rgba(255, 255, 255, 0.9);
+        border: none;
+        border-radius: 6px;
+        padding: 6px; /* Reducción de padding */
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 9px;
+        font-weight: bold;
+        text-align: center;
+        color: #333;
+        border: 2px solid transparent;
+        width: 100%;
+        margin-bottom: 4px;
+    }
+
+    .goalkeeper-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .goalkeeper-btn.active {
+        border-color: #27ae60;
+        background: #f0fff4;
+        box-shadow: 0 4px 12px rgba(0, 184, 148, 0.4);
+    }
+
+    /* COLUMNA CENTRAL - MEJORADA SIN SCROLL */
+    .center-column {
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+        gap: 8px; /* Reducción de gap */
+        overflow: hidden;
+    }
+
+    /* CONTEXTOS COMPACTOS */
+    .context-selector {
+        background: linear-gradient(135deg, #34495e, #95a5a6);
+        border-radius: 8px;
+        padding: 6px;
+    }
+
+    .context-selector h3 {
+        color: white;
+        margin-bottom: 4px;
+        text-align: center;
+        font-size: 0.7rem; /* Reducción de fuente */
+        font-weight: bold;
+    }
+
+    .context-buttons {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 3px; /* Reducción de gap */
+    }
+
+    .context-btn {
+        padding: 4px 2px; /* Reducción de padding */
+        border: none;
+        border-radius: 4px; /* Reducción de radio */
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 7px; /* Reducción de fuente */
+        background: rgba(255, 255, 255, 0.2);
+        color: white;
+        border: 2px solid transparent;
+    }
+
+    .context-btn:hover {
+        transform: translateY(-1px);
+        background: rgba(255, 255, 255, 0.3);
+    }
+
+    .context-btn.active {
+        background: rgba(255, 255, 255, 0.95);
+        color: #34495e;
+        border-color: #fff;
+        transform: scale(1.05);
+    }
+
+    /* SECCIÓN DE PORTERÍA Y RESULTADO - DOS COLUMNAS */
+    .goal-result-container {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 8px; /* Reducción de gap */
+    }
+
+    /* PORTERÍA MÁS GRANDE Y VISUAL */
+    .goal-section {
+        background: linear-gradient(135deg, #27ae60, #1abc9c);
+        border-radius: 10px;
+        padding: 8px; /* Reducción de padding */
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .goal-section h3 {
+        color: white;
+        margin-bottom: 5px; /* Reducción de margin */
+        font-size: 0.85rem;
+        font-weight: bold;
+    }
+
+    .goal-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        gap: 4px; /* Reducción de gap */
+        background: #2d3436;
+        padding: 6px; /* Reducción de padding */
+        border-radius: 8px;
+        flex: 1;
+    }
+
+    .goal-zone {
+        background: linear-gradient(135deg, #27ae60, #2980b9);
+        border: 2px solid #fff; /* Reducción de borde */
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 20px; /* Reducción de fuente */
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        min-height: 50px; /* Reducción de min height */
+    }
+
+    .goal-zone:hover {
+        background: linear-gradient(135deg, #2980b9, #27ae60);
+        transform: scale(1.05);
+        box-shadow: 0 4px 12px rgba(0, 184, 148, 0.6);
+    }
+
+    .goal-zone.selected {
+        background: linear-gradient(135deg, #c0392b, #d35400);
+        animation: pulse 1s infinite;
+        box-shadow: 0 6px 20px rgba(255, 107, 107, 0.8);
+    }
+
+    @keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.08); }
+    }
+
+    /* RESULTADO VERTICAL */
+    .result-section {
+        background: linear-gradient(135deg, #bdc3c7, #7f8c8d);
+        border-radius: 8px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .result-section h3 {
+        color: white;
+        margin-bottom: 6px;
+        text-align: center;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+
+    .result-buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1;
+    }
+
+    .result-btn {
+        padding: 0;
+        border: none;
+        border-radius: 6px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 10px; /* Reducción de fuente */
+        background: linear-gradient(135deg, #34495e, #95a5a6);
+        color: white;
+        border: 2px solid transparent;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .result-btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 4px 12px rgba(108, 92, 231, 0.5);
+    }
+
+    .result-btn.selected {
+        background: linear-gradient(135deg, #c0392b, #d35400);
+        transform: scale(1.08);
+        box-shadow: 0 6px 16px rgba(255, 107, 107, 0.6);
+        border-color: #fff;
+    }
+
+    /* DATOS DEL LANZAMIENTO - MEJORADO */
+    .data-section {
+        background: linear-gradient(135deg, #1e3a5f, #2c3e50);
+        border-radius: 8px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .data-section h3 {
+        color: white;
+        margin-bottom: 8px;
+        text-align: center;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+
+    .data-grid-container {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px; /* Reducción de gap */
+        flex: 1;
+    }
+
+    .data-column {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .data-group {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 6px;
+        padding: 8px;
+    }
+
+    .data-group h4 {
+        color: white;
+        font-size: 9px; /* Reducción de fuente */
+        margin-bottom: 6px;
+        text-align: center;
+        opacity: 0.95;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .data-buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 4px; /* Reducción de gap */
+        flex: 1;
+    }
+
+    .data-buttons.horizontal {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .data-btn {
+        padding: 8px 4px; /* Reducción de padding */
+        border: none;
+        border-radius: 5px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 10px; /* Reducción de fuente */
+        background: rgba(255, 255, 255, 0.15);
+        color: white;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 35px; /* Reducción de min height */
+    }
+
+    .data-buttons.horizontal .data-btn {
+        flex: 1 1 calc(33.333% - 2.66px); /* Ajuste por reducción de gap */
+        min-width: 0;
+    }
+
+    .data-btn:hover {
+        transform: translateY(-1px);
+        background: rgba(255, 255, 255, 0.35);
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    .data-btn.selected {
+        background: rgba(255, 255, 255, 0.95);
+        color: #34495e;
+        transform: scale(1.05);
+        border-color: #fff;
+        box-shadow: 0 4px 12px rgba(255, 255, 255, 0.5);
+    }
+
+    .data-btn-error {
+        padding: 8px 4px;
+        border: none;
+        border-radius: 5px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 10px;
+        background: rgba(231, 76, 60, 0.35);
+        color: white;
+        border: 2px solid transparent;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 35px;
+    }
+
+    .data-btn-error:hover {
+        transform: translateY(-1px);
+        background: rgba(231, 76, 60, 0.5);
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    .data-btn-error.selected {
+        background: #e74c3c;
+        color: white;
+        transform: scale(1.05);
+        border-color: #fff;
+        box-shadow: 0 4px 12px rgba(231, 76, 60, 0.6);
+    }
+
+    .action-section {
+        background: linear-gradient(135deg, #ecf0f1, #95a5a6);
+        border-radius: 8px;
+        padding: 8px;
+    }
+
+    .action-section h3 {
+        color: white;
+        margin-bottom: 6px;
+        text-align: center;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+
+    .action-btn {
+        width: 100%;
+        padding: 10px; /* Reducción de padding */
+        border: none;
+        border-radius: 6px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 10px; /* Reducción de fuente */
+        margin-bottom: 4px;
+        text-transform: uppercase;
+    }
+
+    .register-btn {
+        background: linear-gradient(135deg, #c0392b, #a93226);
+        color: white;
+    }
+
+    .register-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(255, 118, 117, 0.5);
+    }
+
+    .stats-btn {
+        background: linear-gradient(135deg, #27ae60, #1abc9c);
+        color: white;
+    }
+
+    .stats-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(0, 184, 148, 0.5);
+    }
+
+    .undo-btn {
+        background: linear-gradient(135deg, #bdc3c7, #7f8c8d);
+        color: white;
+    }
+
+    .undo-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(253, 203, 110, 0.5);
+    }
+
+    .undo-btn:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
+
+    /* COLUMNA DERECHA */
+    .right-column {
+        display: flex;
+        flex-direction: column;
+        gap: 8px; /* Reducción de gap */
+        overflow-y: hidden; /* **CRÍTICO: Elimina el scroll de estadísticas** */
+    }
+    .right-column .action-section {
+        margin-top: auto;
+    }
+
+    .live-stats-section {
+        background: linear-gradient(135deg, #ecf0f1, #2980b9);
+        border-radius: 8px;
+        padding: 10px;
+        color: #000000;
+        flex: 1;
+        min-height: 0;
+    }
+
+    .live-stats-section h3 {
+        color: #000000;
+        margin-bottom: 10px;
+        text-align: center;
+        font-size: 0.85rem;
+    }
+
+    .stats-table-container {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 6px;
+        padding: 8px;
+        margin-bottom: 8px;
+    }
+
+    .stats-header h4 {
+        color: white;
+        font-size: 0.75rem;
+        margin: 0 0 6px 0;
+        font-weight: bold;
+        text-align: center;
+    }
+
+    .live-stats-table {
+        width: 100%;
+        font-size: 9px;
+    }
+
+    .live-stats-table td {
+        padding: 3px 5px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .stat-label {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 8px;
+    }
+
+    .stat-value {
+        color: white;
+        font-weight: bold;
+        text-align: right;
+        font-size: 9px;
+    }
+
+    .top-player, .active-gk, .best-zone, .last-action {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 6px;
+        padding: 6px;
+        text-align: center;
+    }
+
+    .player-name, .gk-name, .zone-number, .action-player {
+        font-weight: bold;
+        font-size: 10px;
+        margin-bottom: 2px;
+    }
+
+    .player-stats, .gk-stats, .zone-stats, .action-details {
+        font-size: 8px;
+        opacity: 0.9;
+    }
+
+    /* STATUS BAR */
+    .status-bar {
+        background: linear-gradient(135deg, #34495e, #95a5a6);
+        padding: 6px 10px; /* Reducción de padding */
+        color: white;
+        text-align: center;
+        font-size: 9px;
+        font-weight: 500;
+        border-radius: 6px;
+        margin: 0 8px 4px 8px; /* Reducción de margin */
+    }
+
+    /* ------------------------------------------- */
+    /* MEDIA QUERIES - TABLET            */
+    /* ------------------------------------------- */
+
+    /* Tablet Landscape (Mayor a 768px y menor a 1200px) */
+    @media (max-width: 1200px) {
+        .game-content {
+            /* **CRÍTICO: Anchos flexibles para que las columnas laterales no aprieten el centro** */
+            grid-template-columns: 18% 1fr 18%; 
+            gap: 5px; 
+            padding: 5px;
+        }
+        
+        /* Apila botones de jugadores para que quepan en la columna estrecha */
+        .players-grid-game {
+            grid-template-columns: 1fr; 
+            gap: 3px;
+        }
+        .player-btn {
+            padding: 4px 2px;
+            font-size: 8px;
+        }
+        .player-btn .dorsal {
+            font-size: 10px;
+        }
+        .player-btn .name {
+            font-size: 7px;
+        }
+
+        .goalkeeper-btn {
+            padding: 4px;
+            font-size: 8px;
+        }
+
+        .goal-grid {
+            padding: 4px;
+            gap: 2px;
+        }
+        
+        .goal-zone {
+            min-height: 40px;
+            font-size: 16px;
+        }
+
+        .data-btn, .data-btn-error {
+            min-height: 30px;
+            font-size: 9px;
+        }
+    }
+
+    /* Tablet Portrait / Teléfonos grandes (Máximo 768px) */
+    @media (max-width: 768px) {
+        .container {
+            height: 100vh; /* Se usa 100vh directamente ya que el padding es mínimo */
+        }
+        
+        .game-content {
+            /* **CRÍTICO: Anchos muy reducidos para 3 columnas forzadas** */
+            grid-template-columns: 15% 1fr 15%; 
+            gap: 3px;
+            /* **CRÍTICO: Se mantiene el layout de 3 columnas y se quita el scroll** */
+            overflow-y: hidden; 
+            padding: 3px;
+        }
+        
+        /* Compresión agresiva para columnas laterales */
+        .left-column, .right-column {
+            gap: 3px;
+        }
+        
+        .players-section h3, .goalkeepers-section h3, .live-stats-section h3 {
+            font-size: 0.7rem;
+            margin-bottom: 3px;
+        }
+
+        .players-grid-game {
+            grid-template-columns: 1fr;
+            gap: 2px;
+        }
+        
+        /* **CRÍTICO: Apila secciones centrales para ahorrar altura** */
+        .goal-result-container {
+            grid-template-columns: 1fr; 
+            gap: 5px;
+        }
+        
+        /* Compactar la sección de datos */
+        .data-grid-container {
+            grid-template-columns: 1fr;
+            gap: 5px;
+        }
+        
+        .data-group h4 {
+             font-size: 8px;
+        }
+
+        .data-btn, .data-btn-error {
+             font-size: 8px;
+             min-height: 25px;
+        }
+        
+        .action-btn {
+            padding: 8px;
+            font-size: 9px;
+        }
+    }
+
+
+    /* MODAL (Se mantiene el overflow en el modal para las estadísticas, que son extensas) */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.8);
+        backdrop-filter: blur(5px);
+    }
+
+    .modal-content {
+        background: white;
+        margin: 2% auto;
+        padding: 30px;
+        border-radius: 15px;
+        width: 95%;
+        max-width: 1400px;
+        max-height: 90vh;
+        overflow-y: auto; 
+    }
+
+    .modal-header {
+        background: linear-gradient(135deg, #d35400 0%, #c0392b 100%);
+        color: white;
+        padding: 15px;
+        margin: -30px -30px 20px -30px;
+        border-radius: 15px 15px 0 0;
+        font-size: 20px;
+        font-weight: bold;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .modal-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+
+    .close {
+        color: white;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+        margin-left: 10px;
+        line-height: 20px;
+    }
+
+    .close:hover {
+        color: #c0392b;
+    }
+
+    .print-btn, .pdf-btn {
+        background: #4CAF50;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: bold;
+        text-transform: uppercase;
+        transition: all 0.3s ease;
+    }
+
+    .pdf-btn {
+        background: #f44336;
+    }
+
+    .print-btn:hover, .pdf-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+    }
+
+    /* ESTILOS PARA ESTADÍSTICAS PROFESIONALES */
+    .stats-container {
+        padding: 20px 0;
+    }
+
+    .stats-hero {
+        background: linear-gradient(135deg, #2980b9, #2471a3);
+        color: white;
+        padding: 30px;
+        border-radius: 15px;
+        margin-bottom: 30px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+    }
+
+    .stats-hero h2 {
+        font-size: 2rem;
+        margin-bottom: 20px;
+        text-align: center;
+    }
+
+    .stats-grid-hero {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+        margin-top: 20px;
+    }
+
+    .stat-card-hero {
+        background: rgba(255, 255, 255, 0.15);
+        padding: 20px;
+        border-radius: 12px;
+        text-align: center;
+        backdrop-filter: blur(10px);
+        border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .stat-card-hero .stat-number {
+        font-size: 3rem;
+        font-weight: bold;
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    .stat-card-hero .stat-label {
+        font-size: 0.9rem;
+        opacity: 0.95;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .section-title {
+        font-size: 1.5rem;
+        color: #2d3436;
+        margin: 30px 0 20px 0;
+        padding-left: 15px;
+        border-left: 5px solid #2980b9;
+    }
+
+    .player-card {
+        background: linear-gradient(135deg, #f8f9fa, #ffffff);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+        border-left: 5px solid #2980b9;
+        transition: all 0.3s ease;
+    }
+
+    .player-card:hover {
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+        transform: translateY(-2px);
+    }
+
+    .player-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #e9ecef;
+    }
+
+    .player-info {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .player-dorsal {
+        background: linear-gradient(135deg, #2980b9, #2471a3);
+        color: white;
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.8rem;
+        font-weight: bold;
+        box-shadow: 0 4px 10px rgba(102, 126, 234, 0.3);
+    }
+
+    .player-details h3 {
+        font-size: 1.3rem;
+        color: #2d3436;
+        margin-bottom: 5px;
+    }
+
+    .player-details .player-subtitle {
+        color: #636e72;
+        font-size: 0.9rem;
+    }
+
+    .player-efficiency {
+        text-align: right;
+    }
+
+    .efficiency-number {
+        font-size: 2.5rem;
+        font-weight: bold;
+        background: linear-gradient(135deg, #27ae60, #00cec9);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .efficiency-label {
+        color: #636e72;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 15px;
+        margin-bottom: 20px;
+    }
+
+    .stat-box {
+        background: white;
+        padding: 15px;
+        border-radius: 10px;
+        text-align: center;
+        border: 2px solid #e9ecef;
+        transition: all 0.3s ease;
+    }
+
+    .stat-box:hover {
+        border-color: #2980b9;
+        transform: translateY(-2px);
+    }
+
+    .stat-box .value {
+        font-size: 1.8rem;
+        font-weight: bold;
+        color: #2d3436;
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    .stat-box .label {
+        font-size: 0.8rem;
+        color: #636e72;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .stat-box.success .value {
+        color:#27ae60;
+    }
+
+    .stat-box.danger .value {
+        color: #a93226;
+    }
+
+    .stat-box.warning .value {
+        color: #bdc3c7;
+    }
+
+    .stat-box.info .value {
+        color: #2980b9;
+    }
+
+    .detailed-stats {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 10px;
+        margin-top: 15px;
+    }
+
+    .detailed-stats h4 {
+        color: #2d3436;
+        margin-bottom: 15px;
+        font-size: 1.1rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .stats-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+    }
+
+    .stats-table th {
+        background: #dfe6e9;
+        padding: 12px;
+        text-align: left;
+        color: #2d3436;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.5px;
+    }
+
+    .stats-table td {
+        padding: 12px;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    .stats-table tr:hover {
+        background: rgba(102, 126, 234, 0.05);
+    }
+
+    .progress-bar-container {
+        background: #e9ecef;
+        height: 8px;
+        border-radius: 10px;
+        overflow: hidden;
+        margin-top: 5px;
+    }
+
+    .progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #27ae60, #00cec9);
+        border-radius: 10px;
+        transition: width 0.5s ease;
+    }
+
+    .zone-heatmap {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 15px;
+    }
+
+    .zone-cell {
+        background: #e9ecef;
+        padding: 20px;
+        border-radius: 10px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .zone-cell .zone-number {
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: white;
+        position: relative;
+        z-index: 2;
+    }
+
+    .zone-cell .zone-stats {
+        font-size: 0.75rem;
+        color: white;
+        position: relative;
+        z-index: 2;
+        margin-top: 5px;
+    }
+
+    .zone-cell .zone-bg {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        opacity: 0.9;
+    }
+
+    .context-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 15px;
+        margin-top: 15px;
+    }
+
+    .context-card {
+        background: white;
+        padding: 15px;
+        border-radius: 10px;
+        border-left: 4px solid #34495e;
+    }
+
+    .context-card .context-name {
+        font-weight: bold;
+        color: #2d3436;
+        margin-bottom: 10px;
+        font-size: 0.9rem;
+    }
+
+    .context-card .context-value {
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #34495e;
+    }
+
+    .goalkeeper-card {
+        background: linear-gradient(135deg, #fff5f5, #ffffff);
+        border-left: 5px solid #95a5a6;
+    }
+
+    .goalkeeper-dorsal {
+        background: linear-gradient(135deg, #95a5a6, #ecf0f1);
+    }
+
+    .comparison-section {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 20px;
+        margin-top: 20px;
+    }
+
+    .ranking-card {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+    }
+
+    .ranking-card h4 {
+        color: #2d3436;
+        margin-bottom: 15px;
+        font-size: 1.1rem;
+        text-align: center;
+    }
+
+    .ranking-item {
+        display: flex;
+        align-items: center;
+        padding: 12px;
+        margin-bottom: 10px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+    }
+
+    .ranking-item:hover {
+        background: #e9ecef;
+        transform: translateX(5px);
+    }
+
+    .ranking-position {
+        width: 35px;
+        height: 35px;
+        background: linear-gradient(135deg, #2980b9, #2471a3);
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        margin-right: 15px;
+    }
+
+    .ranking-position.gold {
+        background: linear-gradient(135deg, #f39c12, #f1c40f);
+    }
+
+    .ranking-position.silver {
+        background: linear-gradient(135deg, #95a5a6, #bdc3c7);
+    }
+
+    .ranking-position.bronze {
+        background: linear-gradient(135deg, #d35400, #e67e22);
+    }
+
+    .ranking-info {
+        flex: 1;
+    }
+
+    .ranking-name {
+        font-weight: bold;
+        color: #2d3436;
+        font-size: 0.95rem;
+    }
+
+    .ranking-stat {
+        color: #636e72;
+        font-size: 0.8rem;
+    }
+
+    .ranking-value {
+        font-size: 1.2rem;
+        font-weight: bold;
+        color: #2980b9;
+    }
+
+    .export-buttons {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-top: 30px;
+        padding-top: 20px;
+        border-top: 2px solid #e9ecef;
+    }
+
+    .export-btn {
+        padding: 12px 25px;
+        border: none;
+        border-radius: 8px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 0.9rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .export-btn.primary {
+        background: linear-gradient(135deg, #2980b9, #2471a3);
+        color: white;
+    }
+
+    .export-btn.secondary {
+        background: linear-gradient(135deg, #27ae60, #1abc9c);
+        color: white;
+    }
+
+    .export-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+    }
+
+    /* ESTILOS PARA ANÁLISIS DE CONTEXTOS */
+    .context-analysis-card {
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+        transition: all 0.3s ease;
+    }
+
+    .context-analysis-card:hover {
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+        transform: translateY(-3px);
+    }
+
+    .context-card-header {
+        padding: 20px;
+        color: white;
+        text-align: center;
+    }
+
+    .context-card-header h3 {
+        font-size: 1.3rem;
+        margin-bottom: 15px;
+        text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    .context-main-stats {
+        display: flex;
+        justify-content: space-around;
+        gap: 20px;
+    }
+
+    .context-stat-big {
+        text-align: center;
+    }
+
+    .stat-number-big {
+        font-size: 2.5rem;
+        font-weight: bold;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .stat-label-white {
+        font-size: 0.9rem;
+        opacity: 0.95;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .context-card-body {
+        padding: 20px;
+    }
+
+    .context-mini-stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .mini-stat {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        text-align: center;
+        border-left: 4px solid #ddd;
+    }
+
+    .mini-stat.success {
+        border-left-color: #27ae60;
+    }
+
+    .mini-stat.danger {
+        border-left-color: #e74c3c;
+    }
+
+    .mini-stat.warning {
+        border-left-color: #bdc3c7;
+    }
+
+    .mini-stat.info {
+        border-left-color: #2980b9;
+    }
+
+    .mini-value {
+        font-size: 1.8rem;
+        font-weight: bold;
+        color: #2d3436;
+        margin-bottom: 5px;
+    }
+
+    .mini-label {
+        font-size: 0.75rem;
+        color: #636e72;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .context-details {
+        margin-bottom: 15px;
+    }
+
+    .context-details h5 {
+        font-size: 0.9rem;
+        color: #2d3436;
+        margin-bottom: 10px;
+        font-weight: 600;
+    }
+
+    .context-breakdown {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .breakdown-item {
+        background: #e9ecef;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        color: #2d3436;
+        font-weight: 500;
+    }
+
+    /* ANIMACIONES */
+    .fade-in {
+        animation: fadeIn 0.5s ease;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-in {
+        animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+        from { opacity: 0; transform: translateX(-20px); }
+        to { opacity: 1; transform: translateX(0); }
+    }
+
+    .pdf-status {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 15px 20px;
+        border-radius: 8px;
+        font-weight: bold;
+        z-index: 1001;
+        animation: slideIn 0.3s ease;
+    }
+
+    .pdf-status.success {
+        background: #4CAF50;
+        color: white;
+    }
+
+    .pdf-status.error {
+        background: #f44336;
+        color: white;
+    }
+
+    /* RESPONSIVE */
+    /* Se elimina el media query original de 1200px y 768px ya que se reemplazaron por las versiones no-scroll */
+    
+    /* ESTILOS PARA IMPRESIÓN - CRÍTICO */ 
+    @media print { 
+        * { 
+            -webkit-print-color-adjust: exact !important; 
+            print-color-adjust: exact !important; 
+        } 
+        body { 
+            background: white !important; 
+            padding: 0 !important; 
+            color: black !important; 
+            font-size: 10px !important; 
+            line-height: 1.4 !important; 
+        } 
+        /* OCULTAR TODO EL CONTENIDO PRINCIPAL DE LA APLICACIÓN */ 
+        .container:not(.modal) { 
+            display: none !important; 
+        } 
+        .game-screen { 
+            display: none !important; 
+        } 
+        .setup-screen { 
+            display: none !important; 
+        } 
+        /* MOSTRAR SOLO EL MODAL CON EL INFORME */ 
+        .modal { 
+            position: static !important; 
+            display: block !important; 
+            background: white !important; 
+            backdrop-filter: none !important; 
+            padding: 0 !important; 
+            margin: 0 !important; 
+            z-index: auto !important; 
+            left: auto !important; 
+            top: auto !important; 
+            width: 100% !important; 
+            height: auto !important; 
+        } 
+        .modal-content { 
+            margin: 0 !important; 
+            padding: 0 !important; 
+            width: 100% !important; 
+            max-width: none !important; 
+            max-height: none !important; 
+            box-shadow: none !important; 
+            background: white !important; 
+            border-radius: 0 !important; 
+            overflow: visible !important; 
+        } 
+        /* OCULTAR ELEMENTOS NO NECESARIOS */ 
+        .modal-header { 
+            background: #2c3e50 !important; 
+            color: white !important; 
+            margin: 0 0 15px 0 !important; 
+            padding: 15px !important; 
+            page-break-after: avoid !important; 
+        } 
+        .modal-header h2 { 
+            font-size: 18px !important; 
+        } 
+        .print-btn, .pdf-btn, .close { 
+            display: none !important; 
+        } 
+        .modal-actions { 
+            display: none !important; 
+        } 
+        /* CONTENEDOR DE ESTADÍSTICAS */ 
+        .stats-container { 
+            background: white !important; 
+            color: black !important; 
+            width: 100% !important; 
+            margin: 0 !important; 
+            padding: 0 !important; 
+        } 
+        /* HERO SECTION */ 
+        .stats-hero { 
+            background: #2980b9 !important; 
+            color: white !important; 
+            margin-bottom: 15px !important; 
+            padding: 15px !important; 
+            page-break-after: avoid !important; 
+        } 
+        .stats-hero h2 { 
+            font-size: 18px !important; 
+            margin-bottom: 12px !important; 
+        } 
+        .stats-grid-hero { 
+            display: grid !important; 
+            grid-template-columns: repeat(4, 1fr) !important; 
+            gap: 10px !important; 
+        } 
+        .stat-card-hero { 
+            padding: 10px !important; 
+            font-size: 9px !important; 
+            border: 1px solid rgba(255,255,255,0.3) !important; 
+        } 
+        .stat-card-hero .stat-number { 
+            font-size: 24px !important; 
+            margin-bottom: 4px !important; 
+        } 
+        .stat-card-hero .stat-label { 
+            font-size: 8px !important; 
+        } 
+        /* TÍTULOS DE SECCIÓN */ 
+        .section-title { 
+            font-size: 14px !important; 
+            margin: 15px 0 10px 0 !important; 
+            padding-left: 8px !important; 
+        } 
+        /* PLAYER CARD */
+        .player-card {
+            padding: 15px !important;
+            margin-bottom: 15px !important;
+            box-shadow: none !important;
+            border: 1px solid #e9ecef !important;
+            page-break-inside: avoid;
+        }
+        .player-header {
+            margin-bottom: 10px !important;
+            padding-bottom: 10px !important;
+        }
+        .player-dorsal {
+            width: 40px !important;
+            height: 40px !important;
+            font-size: 1.2rem !important;
+        }
+        .player-details h3 {
+            font-size: 1.1rem !important;
+        }
+        .player-efficiency .efficiency-number {
+            font-size: 1.8rem !important;
+        }
+        .player-efficiency .efficiency-label {
+            font-size: 0.7rem !important;
+        }
+        .stats-grid {
+            gap: 10px !important;
+        }
+        .stat-box {
+            padding: 10px !important;
+        }
+        .stat-box .value {
+            font-size: 1.5rem !important;
+        }
+        .stat-box .label {
+            font-size: 0.7rem !important;
+        }
+        /* ZONAS Y TABLAS */
+        .detailed-stats {
+            padding: 10px !important;
+            margin-top: 10px !important;
+        }
+        .detailed-stats h4 {
+            font-size: 1rem !important;
+            margin-bottom: 10px !important;
+        }
+        .stats-table {
+            font-size: 0.8rem !important;
+        }
+        .stats-table th, .stats-table td {
+            padding: 8px !important;
+        }
+        .zone-heatmap {
+            gap: 5px !important;
+        }
+        .zone-cell {
+            padding: 10px !important;
+        }
+        .zone-cell .zone-number {
+            font-size: 1.1rem !important;
+        }
+        .zone-cell .zone-stats {
+            font-size: 0.65rem !important;
+        }
+        .context-stats {
+            gap: 10px !important;
+        }
+        .context-card .context-value {
+            font-size: 1.3rem !important;
+        }
+        /* RANKING */
+        .comparison-section {
+            gap: 15px !important;
+        }
+        .ranking-card {
+            padding: 15px !important;
+        }
+        .ranking-item {
+            padding: 8px !important;
+        }
+        .ranking-position {
+            width: 30px !important;
+            height: 30px !important;
+            font-size: 0.9rem !important;
+            margin-right: 10px !important;
+        }
+        .ranking-name {
+            font-size: 0.85rem !important;
+        }
+        .ranking-stat {
+            font-size: 0.7rem !important;
+        }
+        .ranking-value {
+            font-size: 1rem !important;
+        }
+        .export-buttons {
+            display: none !important;
+        }
+    /* --- EVITAR CORTES ENTRE PÁGINAS --- */
+    .player-card,
+    .stats-grid,
+    .stat-box,
+    .zone-heatmap,
+    .zone-cell,
+    .context-card,
+    .ranking-card,
+    .ranking-item,
+    .stats-table,
+    .detailed-stats,
+    .comparison-section,
+    .context-analysis-card {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    table, tr, td, th {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    .stats-hero,
+    .section-title,
+    .modal-header {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+
+    /* Espaciado entre secciones para separar páginas limpiamente */
+    .player-card,
+    .context-card,
+    .ranking-card,
+    .stats-hero {
+        margin-bottom: 10px !important;
+    }
+</style>
+</head>
+<body>
+    <!-- PANTALLA DE CONFIGURACIÓN -->
+    <div class="container setup-screen" id="setupScreen">
+        <div class="header">
+            <h1>Configuración del Equipo</h1>
+            <p>Introduce los dorsales y nombres de jugadores y porteros</p>
+        </div>
+
+        <div class="setup-section">
+            <h2>👥 JUGADORES DE CAMPO</h2>
+            <div class="players-grid" id="playersSetupGrid"></div>
+        </div>
+
+        <div class="setup-section" style="background: linear-gradient(135deg, #ecf0f1, #95a5a6);">
+            <h2>🥅 PORTEROS</h2>
+            <div class="players-grid" id="goalkeepersSetupGrid"></div>
+        </div>
+
+        <button class="start-btn" id="startGameBtn" onclick="startGame()">
+            🚀 EMPEZAR PARTIDO
+        </button>
+    </div>
+
+    <!-- PANTALLA PRINCIPAL -->
+    <div class="container game-screen" id="gameScreen">
+        <div class="header">
+            <h1>Panel de Seguimiento HHB Analytics</h1>
+            <p>Sistema de análisis de lanzamientos para entrenamiento y partidos de balonmano</p>
+        </div>
+
+        <div class="status-bar" id="statusBar">
+            <strong>Estado:</strong> Selecciona jugador, zona y resultado para registrar acción
+        </div>
+
+        <div class="game-content">
+            <!-- COLUMNA IZQUIERDA -->
+            <div class="left-column">
+                <div class="players-section">
+                    <h3>👥 JUGADORES</h3>
+                    <div class="players-grid-game" id="playersGameGrid"></div>
+                </div>
+
+                <div class="goalkeepers-section">
+                    <h3>🥅 PORTEROS</h3>
+                    <div id="goalkeepersGameGrid"></div>
+                </div>
+            </div>
+
+            <!-- COLUMNA CENTRAL -->
+            <div class="center-column">
+                <!-- CONTEXTOS -->
+                <div class="context-selector">
+                    <h3>🎯 CONTEXTOS</h3>
+                    <div class="context-buttons">
+                        <button class="context-btn" data-context="contraataque" onclick="toggleContext('contraataque')">
+                            ⚡ CONTRA
+                        </button>
+                        <button class="context-btn" data-context="posicional" onclick="toggleContext('posicional')">
+                            🔄 POSIC
+                        </button>
+                        <button class="context-btn" data-context="7x6" onclick="toggleContext('7x6')">
+                            👥 7X6
+                        </button>
+                        <button class="context-btn" data-context="superioridades" onclick="toggleContext('superioridades')">
+                            ➕ SUPER
+                        </button>
+                        <button class="context-btn" data-context="inferioridades" onclick="toggleContext('inferioridades')">
+                            ➖ INFER
+                        </button>
+                        <button class="context-btn" data-context="tomas-decision" onclick="toggleContext('tomas-decision')">
+                            🧠 DECISIÓN
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PORTERÍA Y RESULTADO EN DOS COLUMNAS -->
+                <div class="goal-result-container">
+                    <!-- PORTERÍA -->
+                    <div class="goal-section">
+                        <h3>🥅 ZONA DE PORTERÍA</h3>
+                        <div class="goal-grid" id="goalGrid"></div>
+                    </div>
+
+                    <!-- RESULTADO -->
+                    <div class="result-section">
+                        <h3>📊 RESULTADO</h3>
+                        <div class="result-buttons">
+                            <button class="result-btn" data-result="gol" onclick="selectResult('gol')">
+                                           🥅 GOL
+                            </button>
+                            <button class="result-btn" data-result="parada" onclick="selectResult('parada')">
+                                🛡️ PARADA
+                            </button>
+                            <button class="result-btn" data-result="poste-fuera" onclick="selectResult('poste-fuera')">
+                                ⚡ POSTE/FUERA
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DATOS DEL LANZAMIENTO -->
+                <div class="data-section">
+                    <h3>📋 DATOS DEL LANZAMIENTO</h3>
+                    
+                    <div class="data-grid-container">
+                        <!-- COLUMNA IZQUIERDA -->
+                        <div class="data-column">
+                            <div class="data-group">
+                                <h4>📏 DISTANCIA</h4>
+                                <div class="data-buttons">
+                                    <button class="data-btn" data-distance="6m" onclick="selectData('distance', '6m')">6M</button>
+                                    <button class="data-btn" data-distance="7m" onclick="selectData('distance', '7m')">7M</button>
+                                    <button class="data-btn" data-distance="9m" onclick="selectData('distance', '9m')">9M</button>
+                                </div>
+                            </div>
+
+                            <div class="data-group">
+                                <h4>📍 LÍNEA</h4>
+                                <div class="data-buttons horizontal">
+                                    <button class="data-btn" data-line="A" onclick="selectData('line', 'A')">A</button>
+                                    <button class="data-btn" data-line="B" onclick="selectData('line', 'B')">B</button>
+                                    <button class="data-btn" data-line="C" onclick="selectData('line', 'C')">C</button>
+                                    <button class="data-btn" data-line="D" onclick="selectData('line', 'D')">D</button>
+                                    <button class="data-btn" data-line="E" onclick="selectData('line', 'E')">E</button>
+                                    <button class="data-btn" data-line="F" onclick="selectData('line', 'F')">F</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- COLUMNA DERECHA -->
+                        <div class="data-column">
+                            <div class="data-group">
+                                <h4>🎯 TIPO</h4>
+                                <div class="data-buttons">
+                                    <button class="data-btn" data-action="penetracion" onclick="selectData('actionType', 'penetracion')">PENETRACIÓN</button>
+                                    <button class="data-btn" data-action="finta" onclick="selectData('actionType', 'finta')">FINTA</button>
+                                    <button class="data-btn" data-action="habilidad" onclick="selectData('actionType', 'habilidad')">HABILIDAD</button>
+                                    <button class="data-btn" data-action="salto" onclick="selectData('actionType', 'salto')">SALTO</button>
+                                    <button class="data-btn" data-action="apoyo" onclick="selectData('actionType', 'apoyo')">APOYO</button>
+                                </div>
+                            </div>
+
+                            <div class="data-group">
+                                <h4>⚠️ ERRORES</h4>
+                                <div class="data-buttons">
+                                    <button class="data-btn-error" data-error="perdida-balon" onclick="selectData('errorType', 'perdida-balon')">PÉRDIDA BALÓN</button>
+                                    <button class="data-btn-error" data-error="error-tecnico" onclick="selectData('errorType', 'error-tecnico')">ERROR TÉCNICO</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMNA DERECHA -->
+            <div class="right-column">
+                <div class="live-stats-section">
+                    <h3>📈 ESTADÍSTICAS EN VIVO</h3>
+                    
+                    <div class="stats-table-container">
+                        <div class="stats-header">
+                            <h4>🏆 RESUMEN GENERAL</h4>
+                        </div>
+                        <table class="live-stats-table">
+                            <tbody>
+                                <tr>
+                                    <td class="stat-label">⚽ Lanzamientos</td>
+                                    <td class="stat-value" id="totalShots">0</td>
+                                </tr>
+                                <tr>
+                                    <td class="stat-label">🥅 Goles</td>
+                                    <td class="stat-value" id="totalGoals">0</td>
+                                </tr>
+                                <tr>
+                                    <td class="stat-label">📊 Efectividad</td>
+                                    <td class="stat-value" id="teamEfficiency">0%</td>
+                                </tr>
+                                <tr>
+                                    <td class="stat-label">🛡️ Paradas</td>
+                                    <td class="stat-value" id="totalSaves">0</td>
+                                </tr>
+                                <tr>
+                                    <td class="stat-label">⚠️ Errores</td>
+                                    <td class="stat-value" id="totalErrors">0</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="stats-table-container">
+                        <div class="stats-header">
+                            <h4>⭐ MEJOR JUGADOR</h4>
+                        </div>
+                        <div class="top-player" id="topPlayer">
+                            <div class="player-name">Sin datos</div>
+                            <div class="player-stats">0/0 (0%)</div>
+                        </div>
+                    </div>
+
+                    <div class="stats-table-container">
+                        <div class="stats-header">
+                            <h4>🥅 PORTERO ACTIVO</h4>
+                        </div>
+                        <div class="active-gk" id="activeGkStats">
+                            <div class="gk-name">Sin portero activo</div>
+                            <div class="gk-stats">0 paradas</div>
+                        </div>
+                    </div>
+
+                    <div class="stats-table-container">
+                        <div class="stats-header">
+                            <h4>⚡ ÚLTIMA ACCIÓN</h4>
+                        </div>
+                        <div class="last-action" id="lastAction">
+                            <div class="action-player">-</div>
+                            <div class="action-details">Esperando...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BOTONES DE ACCIONES -->
+                <div class="action-section">
+                    <h3>🎮 ACCIONES</h3>
+                    <button class="action-btn register-btn" onclick="registerAction()">
+                        ✅ REGISTRAR
+                    </button>
+                    <button class="action-btn stats-btn" onclick="showStatistics()">
+                        📊 ESTADÍSTICAS
+                    </button>
+                    <button class="action-btn undo-btn" id="undoBtn" onclick="undoLastAction()" disabled>
+                        ↩️ DESHACER
+                    </button>
+                    <button class="action-btn" style="background: linear-gradient(135deg, #2980b9, #ecf0f1); color: white;"
+                        onclick="goToSetupScreen()">
+                        🔄 ACTUALIZAR EQUIPO
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE ESTADÍSTICAS -->
+    <div id="statsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                📊 INFORME EJECUTIVO DEL PARTIDO
+                <div class="modal-actions">
+                    <button class="print-btn" onclick="printExecutiveReport()">🖨️ Imprimir</button>
+                    <button class="pdf-btn" onclick="window.print()">📄 Exportar / Imprimir</button>
+                    <span class="close" onclick="closeModal()">&times;</span>
+                </div>
+            </div>
+            <div id="statsContent"></div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let playersData = {};
+        let goalkeepersData = {};
+        let currentPlayer = null;
+        let activeGoalkeeper = null;
+        let currentZone = null;
+        let currentResult = null;
+        let currentData = {
+            distance: null,
+            line: null,
+            actionType: null,
+            errorType: null
+        };
+        let activeContexts = new Set();
+        let gameData = {};
+        let goalkeeperData = {};
+        let errorData = {};
+        let actionHistory = [];
+
+        // INICIALIZACIÓN
+        document.addEventListener('DOMContentLoaded', function() {
+            generateSetupScreen();
+        });
+
+        // GENERAR PANTALLA DE CONFIGURACIÓN
+        function generateSetupScreen() {
+            const playersGrid = document.getElementById('playersSetupGrid');
+            const goalkeepersGrid = document.getElementById('goalkeepersSetupGrid');
+
+            for (let i = 1; i <= 16; i++) {
+                const playerDiv = document.createElement('div');
+                playerDiv.className = 'player-input';
+                playerDiv.innerHTML = `
+                    <h4>Jugador ${i}</h4>
+                    <div class="input-row">
+                        <input type="number" placeholder="#" min="1" max="99" id="playerDorsal${i}" onchange="validateSetup()">
+                        <input type="text" placeholder="Nombre" id="playerName${i}" onchange="validateSetup()">
+                    </div>
+                `;
+                playersGrid.appendChild(playerDiv);
+            }
+
+            for (let i = 1; i <= 3; i++) {
+                const goalkeeperDiv = document.createElement('div');
+                goalkeeperDiv.className = 'player-input';
+                goalkeeperDiv.innerHTML = `
+                    <h4>Portero ${i}</h4>
+                    <div class="input-row">
+                        <input type="number" placeholder="#" min="1" max="99" id="goalkeeperDorsal${i}" onchange="validateSetup()">
+                        <input type="text" placeholder="Nombre" id="goalkeeperName${i}" onchange="validateSetup()">
+                    </div>
+                `;
+                goalkeepersGrid.appendChild(goalkeeperDiv);
+            }
+        }
+
+        // VALIDAR CONFIGURACIÓN
+        function validateSetup() {
+            const startBtn = document.getElementById('startGameBtn');
+            let isValid = true;
+            let usedDorsals = new Set();
+            let configuredPlayers = 0;
+
+            for (let i = 1; i <= 16; i++) {
+                const dorsalInput = document.getElementById(`playerDorsal${i}`);
+                const nameInput = document.getElementById(`playerName${i}`);
+                
+                if (!dorsalInput || !nameInput) continue;
+                
+                const dorsal = dorsalInput.value.trim();
+                const name = nameInput.value.trim();
+                
+                if (dorsal && name) {
+                    if (usedDorsals.has(dorsal)) {
+                        isValid = false;
+                        dorsalInput.style.borderColor = '#e74c3c';
+                    } else {
+                        usedDorsals.add(dorsal);
+                        configuredPlayers++;
+                        dorsalInput.style.borderColor = '#27ae60';
+                        nameInput.style.borderColor = '#27ae60';
+                    }
+                } else {
+                    dorsalInput.style.borderColor = '#ddd';
+                    nameInput.style.borderColor = '#ddd';
+                }
+            }
+
+            for (let i = 1; i <= 3; i++) {
+                const dorsalInput = document.getElementById(`goalkeeperDorsal${i}`);
+                const nameInput = document.getElementById(`goalkeeperName${i}`);
+                
+                if (!dorsalInput || !nameInput) continue;
+                
+                const dorsal = dorsalInput.value.trim();
+                const name = nameInput.value.trim();
+                
+                if (dorsal && name) {
+                    if (usedDorsals.has(dorsal)) {
+                        isValid = false;
+                        dorsalInput.style.borderColor = '#e74c3c';
+                    } else {
+                        usedDorsals.add(dorsal);
+                        dorsalInput.style.borderColor = '#27ae60';
+                        nameInput.style.borderColor = '#27ae60';
+                    }
+                } else {
+                    dorsalInput.style.borderColor = '#ddd';
+                    nameInput.style.borderColor = '#ddd';
+                }
+            }
+
+            const hasMinimumPlayers = configuredPlayers >= 3;
+
+            if (startBtn) {
+                startBtn.disabled = !isValid || !hasMinimumPlayers;
+                startBtn.style.opacity = startBtn.disabled ? '0.5' : '1';
+                startBtn.textContent = startBtn.disabled ? 
+                    `🚀 NECESITAS AL MENOS 3 JUGADORES (${configuredPlayers})` : 
+                    '🚀 EMPEZAR PARTIDO';
+            }
+
+            return isValid && hasMinimumPlayers;
+        }
+
+        // EMPEZAR JUEGO
+        function startGame() {
+            const startBtn = document.getElementById('startGameBtn');
+            if (startBtn) startBtn.disabled = true;
+
+            const savedGame = localStorage.getItem("currentGameData");
+
+            if (savedGame) {
+                const data = JSON.parse(savedGame);
+
+                playersData = data.playersData || {};
+                goalkeepersData = data.goalkeepersData || {};
+                gameData = data.gameData || {};
+                goalkeeperData = data.goalkeeperData || {};
+                errorData = data.errorData || {};
+                actionHistory = data.actionHistory || [];
+
+                for (let i = 1; i <= 16; i++) {
+                    const dorsal = document.getElementById(`playerDorsal${i}`).value.trim();
+                    const name = document.getElementById(`playerName${i}`).value.trim();
+                    if (dorsal && name) {
+                        if (!playersData[dorsal]) {
+                            playersData[dorsal] = { name };
+                            gameData[dorsal] = [];
+                            errorData[dorsal] = [];
+                        } else {
+                            playersData[dorsal].name = name;
+                        }
+                    }
+                }
+
+                for (let i = 1; i <= 3; i++) {
+                    const dorsal = document.getElementById(`goalkeeperDorsal${i}`).value.trim();
+                    const name = document.getElementById(`goalkeeperName${i}`).value.trim();
+                    if (dorsal && name) {
+                        if (!goalkeepersData[dorsal]) {
+                            goalkeepersData[dorsal] = { name };
+                            goalkeeperData[dorsal] = [];
+                        } else {
+                            goalkeepersData[dorsal].name = name;
+                        }
+                    }
+                }
+
+                localStorage.removeItem("currentGameData");
+            } else {
+                playersData = {};
+                gameData = {};
+                errorData = {};
+                
+                for (let i = 1; i <= 16; i++) {
+                    const dorsal = document.getElementById(`playerDorsal${i}`).value.trim();
+                    const name = document.getElementById(`playerName${i}`).value.trim();
+                    if (dorsal && name) {
+                        playersData[dorsal] = { name };
+                        gameData[dorsal] = [];
+                        errorData[dorsal] = [];
+                    }
+                }
+
+                goalkeepersData = {};
+                goalkeeperData = {};
+                for (let i = 1; i <= 3; i++) {
+                    const dorsal = document.getElementById(`goalkeeperDorsal${i}`).value.trim();
+                    const name = document.getElementById(`goalkeeperName${i}`).value.trim();
+                    if (dorsal && name) {
+                        goalkeepersData[dorsal] = { name };
+                        goalkeeperData[dorsal] = [];
+                    }
+                }
+            }
+
+            if (Object.keys(playersData).length < 3) {
+                showNotification("⚠️ Necesitas al menos 3 jugadores para iniciar.", "error");
+                if (startBtn) startBtn.disabled = false;
+                return;
+            }
+
+            document.getElementById('setupScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.add('active');
+
+            generateGameInterface();
+            showNotification("✅ Equipo cargado correctamente.", "success");
+
+            if (startBtn) startBtn.disabled = false;
+        }
+
+        // GENERAR INTERFAZ DE JUEGO
+        function generateGameInterface() {
+            const playersGrid = document.getElementById('playersGameGrid');
+            const goalkeepersGrid = document.getElementById('goalkeepersGameGrid');
+            const goalGrid = document.getElementById('goalGrid');
+
+            playersGrid.innerHTML = '';
+            Object.keys(playersData).forEach(dorsal => {
+                const player = playersData[dorsal];
+                const playerBtn = document.createElement('button');
+                playerBtn.className = 'player-btn';
+                playerBtn.setAttribute('data-player', dorsal);
+                playerBtn.innerHTML = `
+                    <div class="dorsal">#${dorsal}</div>
+                    <div class="name">${player.name}</div>
+                `;
+                playerBtn.onclick = () => selectPlayer(dorsal);
+                playersGrid.appendChild(playerBtn);
+            });
+
+            goalkeepersGrid.innerHTML = '';
+            Object.keys(goalkeepersData).forEach(dorsal => {
+                const goalkeeper = goalkeepersData[dorsal];
+                const goalkeeperBtn = document.createElement('button');
+                goalkeeperBtn.className = 'goalkeeper-btn';
+                goalkeeperBtn.setAttribute('data-goalkeeper', dorsal);
+                goalkeeperBtn.innerHTML = `#${dorsal} ${goalkeeper.name}`;
+                goalkeeperBtn.onclick = () => selectActiveGoalkeeper(dorsal);
+                goalkeepersGrid.appendChild(goalkeeperBtn);
+            });
+
+            goalGrid.innerHTML = '';
+            for (let i = 1; i <= 9; i++) {
+                const zoneDiv = document.createElement('div');
+                zoneDiv.className = 'goal-zone';
+                zoneDiv.setAttribute('data-zone', i);
+                zoneDiv.textContent = i;
+                zoneDiv.onclick = () => selectZone(i);
+                goalGrid.appendChild(zoneDiv);
+            }
+
+            updateStatusBar();
+            updateLiveStats();
+        }
+
+        // SELECCIÓN DE JUGADOR
+        function selectPlayer(dorsal) {
+            document.querySelectorAll('.player-btn').forEach(btn => btn.classList.remove('selected'));
+            document.querySelector(`[data-player="${dorsal}"]`).classList.add('selected');
+            currentPlayer = dorsal;
+            updateStatusBar();
+        }
+
+        // SELECCIÓN DE PORTERO ACTIVO
+        function selectActiveGoalkeeper(dorsal) {
+            document.querySelectorAll('.goalkeeper-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`[data-goalkeeper="${dorsal}"]`).classList.add('active');
+            activeGoalkeeper = dorsal;
+            updateStatusBar();
+            updateLiveStats();
+        }
+
+        // SELECCIÓN DE ZONA
+        function selectZone(zone) {
+            document.querySelectorAll('.goal-zone').forEach(z => z.classList.remove('selected'));
+            document.querySelector(`[data-zone="${zone}"]`).classList.add('selected');
+            currentZone = zone;
+            updateStatusBar();
+        }
+
+        // SELECCIÓN DE RESULTADO
+        function selectResult(result) {
+            document.querySelectorAll('.result-btn').forEach(btn => btn.classList.remove('selected'));
+            document.querySelector(`[data-result="${result}"]`).classList.add('selected');
+            currentResult = result;
+            updateStatusBar();
+        }
+
+        // SELECCIÓN DE DATOS (MODIFICADA - INCLUYE ERRORES)
+        function selectData(type, value) {
+            currentData[type] = value;
+            
+            if (type === 'distance') {
+                document.querySelectorAll('[data-distance]').forEach(btn => btn.classList.remove('selected'));
+                document.querySelector(`[data-distance="${value}"]`).classList.add('selected');
+            } else if (type === 'line') {
+                document.querySelectorAll('[data-line]').forEach(btn => btn.classList.remove('selected'));
+                document.querySelector(`[data-line="${value}"]`).classList.add('selected');
+            } else if (type === 'actionType') {
+                document.querySelectorAll('[data-action]').forEach(btn => btn.classList.remove('selected'));
+                document.querySelector(`[data-action="${value}"]`).classList.add('selected');
+            } else if (type === 'errorType') {
+                document.querySelectorAll('[data-error]').forEach(btn => btn.classList.remove('selected'));
+                document.querySelector(`[data-error="${value}"]`).classList.add('selected');
+            }
+            
+            updateStatusBar();
+        }
+
+        // TOGGLE CONTEXTOS
+        function toggleContext(contextName) {
+            const btn = document.querySelector(`[data-context="${contextName}"]`);
+            
+            if (activeContexts.has(contextName)) {
+                activeContexts.delete(contextName);
+                btn.classList.remove('active');
+            } else {
+                activeContexts.add(contextName);
+                btn.classList.add('active');
+            }
+            
+            updateStatusBar();
+        }
+
+        // REGISTRO DE ACCIÓN (MANEJA TANTO LANZAMIENTOS COMO ERRORES)
+        function registerAction() {
+            // Si hay un error seleccionado, registrar como error
+            if (currentData.errorType) {
+                if (!currentPlayer) {
+                    showNotification('⚠️ Debes seleccionar un jugador antes de registrar errores', 'error');
+                    return;
+                }
+
+                const error = {
+                    player: currentPlayer,
+                    type: currentData.errorType,
+                    timestamp: new Date(),
+                    contexts: Array.from(activeContexts),
+                    mode: 'error'
+                };
+
+                errorData[currentPlayer].push(error);
+                actionHistory.push({
+                    type: 'error',
+                    data: error,
+                    player: currentPlayer
+                });
+
+                const playerName = playersData[currentPlayer].name;
+                const message = currentData.errorType === 'perdida-balon' ? 
+                    `⚠️ Pérdida de balón registrada para ${playerName}` :
+                    `❌ Error técnico registrado para ${playerName}`;
+                
+                showNotification(message);
+                clearCurrentAction();
+                updateUndoButton();
+                updateLiveStats();
+                return;
+            }
+
+            // Si no hay error, es un lanzamiento normal
+            if (!currentPlayer || !currentZone || !currentResult) {
+                showNotification('⚠️ Debes seleccionar: jugador, zona y resultado (o jugador + error)', 'error');
+                return;
+            }
+
+            const action = {
+                player: currentPlayer,
+                zone: currentZone,
+                result: currentResult,
+                distance: currentData.distance || null,
+                line: currentData.line || null,
+                actionType: currentData.actionType || null,
+                timestamp: new Date(),
+                contexts: Array.from(activeContexts),
+                mode: 'shot'
+            };
+
+            gameData[currentPlayer].push(action);
+            actionHistory.push({
+                type: 'shot',
+                data: action,
+                player: currentPlayer
+            });
+
+            if (activeGoalkeeper && currentResult !== 'poste-fuera') {
+                const goalkeeperResult = currentResult === 'gol' ? 'gol-encajado' : 'parada-exitosa';
+                
+                const goalkeeperAction = {
+                    goalkeeper: activeGoalkeeper,
+                    zone: currentZone,
+                    result: goalkeeperResult,
+                    distance: currentData.distance || null,
+                    line: currentData.line || null,
+                    actionType: currentData.actionType || null,
+                    timestamp: new Date(),
+                    contexts: Array.from(activeContexts),
+                    mode: 'goalkeeper',
+                    autoGenerated: true
+                };
+
+                goalkeeperData[activeGoalkeeper].push(goalkeeperAction);
+                actionHistory[actionHistory.length - 1].goalkeeperData = goalkeeperAction;
+                actionHistory[actionHistory.length - 1].goalkeeper = activeGoalkeeper;
+            }
+
+            const playerName = playersData[currentPlayer].name;
+            showNotification(`✅ Acción registrada para ${playerName}`);
+            clearCurrentAction();
+            updateUndoButton();
+            updateLiveStats();
+        }
+
+        // DESHACER ÚLTIMA ACCIÓN
+        function undoLastAction() {
+            if (actionHistory.length === 0) return;
+
+            const lastAction = actionHistory.pop();
+            
+            if (lastAction.type === 'shot') {
+                const playerActions = gameData[lastAction.player];
+                const actionIndex = playerActions.findIndex(action => 
+                    action.timestamp.getTime() === lastAction.data.timestamp.getTime()
+                );
+                if (actionIndex !== -1) {
+                    playerActions.splice(actionIndex, 1);
+                }
+
+                if (lastAction.goalkeeperData && lastAction.goalkeeper) {
+                    const goalkeeperActions = goalkeeperData[lastAction.goalkeeper];
+                    const gkActionIndex = goalkeeperActions.findIndex(action => 
+                        action.timestamp.getTime() === lastAction.goalkeeperData.timestamp.getTime()
+                    );
+                    if (gkActionIndex !== -1) {
+                        goalkeeperActions.splice(gkActionIndex, 1);
+                    }
+                }
+
+                showNotification('↩️ Lanzamiento deshecho');
+            } else if (lastAction.type === 'error') {
+                const playerErrors = errorData[lastAction.player];
+                const errorIndex = playerErrors.findIndex(error => 
+                    error.timestamp.getTime() === lastAction.data.timestamp.getTime()
+                );
+                if (errorIndex !== -1) {
+                    playerErrors.splice(errorIndex, 1);
+                }
+
+                showNotification('↩️ Error deshecho');
+            }
+
+            updateUndoButton();
+            updateLiveStats();
+        }
+
+        // LIMPIAR ACCIÓN ACTUAL (INCLUYE ERRORES)
+        function clearCurrentAction() {
+            currentZone = null;
+            currentResult = null;
+            currentData = { 
+                distance: null, 
+                line: null, 
+                actionType: null,
+                errorType: null
+            };
+            
+            document.querySelectorAll('.goal-zone').forEach(z => z.classList.remove('selected'));
+            document.querySelectorAll('.result-btn').forEach(btn => btn.classList.remove('selected'));
+            document.querySelectorAll('.data-btn').forEach(btn => btn.classList.remove('selected'));
+            document.querySelectorAll('.data-btn-error').forEach(btn => btn.classList.remove('selected'));
+            
+            updateStatusBar();
+        }
+
+        // ACTUALIZAR BARRA DE ESTADO
+        function updateStatusBar() {
+            const statusBar = document.getElementById('statusBar');
+            let status = [];
+
+            if (currentPlayer) {
+                const playerName = playersData[currentPlayer].name;
+                status.push(`👤 #${currentPlayer} ${playerName}`);
+            }
+
+            if (activeGoalkeeper) {
+                const goalkeeperName = goalkeepersData[activeGoalkeeper].name;
+                status.push(`🥅 #${activeGoalkeeper} ${goalkeeperName}`);
+            }
+
+            if (currentZone) status.push(`🎯 Zona ${currentZone}`);
+            if (currentResult) {
+                const resultText = currentResult === 'gol' ? '⚽ GOL' : 
+                                 currentResult === 'parada' ? '🛡️ PARADA' : '⚡ POSTE/FUERA';
+                status.push(resultText);
+            }
+            
+            if (currentData.distance) status.push(`📏 ${currentData.distance}`);
+            if (currentData.line) status.push(`📍 Línea ${currentData.line}`);
+            if (currentData.actionType) {
+                const actionNames = {
+                    'penetracion': 'Penetración',
+                    'finta': 'Finta',
+                    'habilidad': 'Habilidad',
+                    'salto': 'Salto',
+                    'apoyo': 'Apoyo'
+                };
+                status.push(`🎯 ${actionNames[currentData.actionType]}`);
+            }
+            
+            if (currentData.errorType) {
+                const errorNames = {
+                    'perdida-balon': '⚠️ PÉRDIDA BALÓN',
+                    'error-tecnico': '❌ ERROR TÉCNICO'
+                };
+                status.push(errorNames[currentData.errorType]);
+            }
+            
+            if (activeContexts.size > 0) {
+                status.push(`📋 ${activeContexts.size} contextos`);
+            }
+
+            statusBar.innerHTML = status.length > 0 ? 
+                `<strong>Estado:</strong> ${status.join(' | ')}` : 
+                '<strong>Estado:</strong> Selecciona jugador, zona y resultado (o jugador + error)';
+        }
+
+        // ACTUALIZAR BOTÓN DESHACER
+        function updateUndoButton() {
+            const undoBtn = document.getElementById('undoBtn');
+            undoBtn.disabled = actionHistory.length === 0;
+        }
+
+        // MOSTRAR NOTIFICACIÓN
+        function showNotification(message, type = 'success') {
+            const notification = document.createElement('div');
+            const bgColor = type === 'error' ? '#e74c3c' : '#27ae60';
+            notification.style.cssText = `
+                position: fixed; top: 20px; right: 20px;
+                background: ${bgColor};
+                color: white; padding: 12px 20px; border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+                z-index: 1001; font-weight: bold; font-size: 12px;
+                animation: slideIn 0.3s ease;
+            `;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            setTimeout(() => notification.remove(), 3000);
+        }
+
+        // ACTUALIZAR ESTADÍSTICAS EN TIEMPO REAL
+        function updateLiveStats() {
+            let totalShots = 0, totalGoals = 0, totalSaves = 0, totalErrors = 0;
+Object.keys(gameData).forEach(dorsal => {
+                const data = gameData[dorsal];
+                const errors = errorData[dorsal];
+                if (data.length > 0 || errors.length > 0) {
+                    totalShots += data.length;
+                    totalGoals += data.filter(d => d.result === 'gol').length;
+                    totalSaves += data.filter(d => d.result === 'parada').length;
+                    totalErrors += errors.length;
+                }
+            });
+
+            const teamEfficiency = totalShots > 0 ? ((totalGoals / totalShots) * 100).toFixed(1) : 0;
+
+            document.getElementById('totalShots').textContent = totalShots;
+            document.getElementById('totalGoals').textContent = totalGoals;
+            document.getElementById('teamEfficiency').textContent = teamEfficiency + '%';
+            document.getElementById('totalSaves').textContent = totalSaves;
+            document.getElementById('totalErrors').textContent = totalErrors;
+
+            updateBestPlayer();
+            updateActiveGoalkeeperStats();
+            updateLastAction();
+        }
+
+        function updateBestPlayer() {
+            const topPlayerDiv = document.getElementById('topPlayer');
+            let bestPlayer = null;
+            let bestPercent = 0;
+            let bestStats = '';
+
+            Object.keys(playersData).forEach(dorsal => {
+                const data = gameData[dorsal];
+                if (data.length >= 2) {
+                    const goals = data.filter(d => d.result === 'gol').length;
+                    const percent = (goals / data.length) * 100;
+                    if (percent > bestPercent) {
+                        bestPercent = percent;
+                        bestPlayer = playersData[dorsal].name;
+                        bestStats = `${goals}/${data.length} (${percent.toFixed(1)}%)`;
+                    }
+                }
+            });
+
+            topPlayerDiv.innerHTML = `
+                <div class="player-name">${bestPlayer ? `${bestPlayer}` : 'Sin datos'}</div>
+                <div class="player-stats">${bestPlayer ? bestStats : 'Mínimo 2 lanzamientos'}</div>
+            `;
+        }
+
+        function updateActiveGoalkeeperStats() {
+            const activeGkDiv = document.getElementById('activeGkStats');
+            
+            if (activeGoalkeeper && goalkeepersData[activeGoalkeeper]) {
+                const data = goalkeeperData[activeGoalkeeper];
+                const saves = data.filter(d => d.result === 'parada-exitosa').length;
+                const total = data.length;
+                const gkName = goalkeepersData[activeGoalkeeper].name;
+                
+                activeGkDiv.innerHTML = `
+                    <div class="gk-name">${gkName}</div>
+                    <div class="gk-stats">${saves} paradas / ${total} intervenciones</div>
+                `;
+            } else {
+                activeGkDiv.innerHTML = `
+                    <div class="gk-name">Sin portero activo</div>
+                    <div class="gk-stats">Selecciona un portero</div>
+                `;
+            }
+        }
+
+        function updateLastAction() {
+            const lastActionDiv = document.getElementById('lastAction');
+            
+            if (actionHistory.length > 0) {
+                const lastAction = actionHistory[actionHistory.length - 1];
+                let playerName = '';
+                let actionDetails = '';
+                
+                if (lastAction.type === 'shot') {
+                    playerName = `#${lastAction.player} ${playersData[lastAction.player].name}`;
+                    const result = lastAction.data.result === 'gol' ? '🥅 GOL' : 
+                                 lastAction.data.result === 'parada' ? '🛡️ PARADA' : '⚡ POSTE/FUERA';
+                    actionDetails = `${result} en Zona ${lastAction.data.zone}`;
+                } else if (lastAction.type === 'error') {
+                    playerName = `#${lastAction.player} ${playersData[lastAction.player].name}`;
+                    actionDetails = lastAction.data.type === 'perdida-balon' ? '⚠️ PÉRDIDA BALÓN' : '❌ ERROR TÉCNICO';
+                }
+
+                lastActionDiv.innerHTML = `
+                    <div class="action-player">${playerName}</div>
+                    <div class="action-details">${actionDetails}</div>
+                `;
+            } else {
+                lastActionDiv.innerHTML = `
+                    <div class="action-player">-</div>
+                    <div class="action-details">Esperando...</div>
+                `;
+            }
+        }
+
+        // ====== FUNCIONES DE ESTADÍSTICAS PROFESIONALES ======
+        
+        // FUNCIÓN PRINCIPAL DE ESTADÍSTICAS
+        function showStatistics() {
+            const modal = document.getElementById('statsModal');
+            const content = document.getElementById('statsContent');
+            
+            let html = '<div class="stats-container">';
+            
+            // Calcular estadísticas generales
+            let totalShots = 0, totalGoals = 0, totalSaves = 0, totalMisses = 0, totalErrors = 0;
+            Object.keys(gameData).forEach(dorsal => {
+                const data = gameData[dorsal];
+                const errors = errorData[dorsal];
+                totalShots += data.length;
+                totalGoals += data.filter(d => d.result === 'gol').length;
+                totalSaves += data.filter(d => d.result === 'parada').length;
+                totalMisses += data.filter(d => d.result === 'poste-fuera').length;
+                totalErrors += errors.length;
+            });
+            
+            const efficiency = totalShots > 0 ? ((totalGoals / totalShots) * 100).toFixed(1) : 0;
+            
+            // SECCIÓN HERO
+            html += `
+                <div class="stats-hero fade-in">
+                    <h2>📊 Análisis Completo del Partido</h2>
+                    <div class="stats-grid-hero">
+                        <div class="stat-card-hero">
+                            <span class="stat-number">${totalShots}</span>
+                            <span class="stat-label">Lanzamientos</span>
+                        </div>
+                        <div class="stat-card-hero">
+                            <span class="stat-number">${totalGoals}</span>
+                            <span class="stat-label">Goles</span>
+                        </div>
+                        <div class="stat-card-hero">
+                            <span class="stat-number">${efficiency}%</span>
+                            <span class="stat-label">Efectividad</span>
+                        </div>
+                        <div class="stat-card-hero">
+                            <span class="stat-number">${totalErrors}</span>
+                            <span class="stat-label">Errores</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // RANKINGS
+            html += generateRankings();
+            
+            // ANÁLISIS POR CONTEXTOS DE JUEGO
+            html += generateContextAnalysis();
+            
+            // ESTADÍSTICAS POR JUGADOR
+            html += '<h2 class="section-title">👥 Análisis Individual de Jugadores</h2>';
+            
+            Object.keys(playersData).forEach(dorsal => {
+                const player = playersData[dorsal];
+                const data = gameData[dorsal];
+                const errors = errorData[dorsal];
+                
+                if (data.length > 0 || errors.length > 0) {
+                    html += generatePlayerCard(dorsal, player, data, errors);
+                }
+            });
+            
+            // ESTADÍSTICAS DE PORTEROS
+            const hasGoalkeeperData = Object.keys(goalkeepersData).some(dorsal => goalkeeperData[dorsal].length > 0);
+            
+            if (hasGoalkeeperData) {
+                html += '<h2 class="section-title">🥅 Análisis de Porteros</h2>';
+                
+                Object.keys(goalkeepersData).forEach(dorsal => {
+                    const goalkeeper = goalkeepersData[dorsal];
+                    const data = goalkeeperData[dorsal];
+                    
+                    if (data.length > 0) {
+                        html += generateGoalkeeperCard(dorsal, goalkeeper, data);
+                    }
+                });
+            }
+            
+            html += '</div>';
+            content.innerHTML = html;
+            modal.style.display = 'block';
+        }
+
+        // GENERAR RANKINGS
+        function generateRankings() {
+            let html = '<div class="comparison-section">';
+            
+            // TOP GOLEADORES
+            const scorers = [];
+            Object.keys(playersData).forEach(dorsal => {
+                const data = gameData[dorsal];
+                if (data.length > 0) {
+                    const goals = data.filter(d => d.result === 'gol').length;
+                    scorers.push({
+                        dorsal,
+                        name: playersData[dorsal].name,
+                        goals,
+                        shots: data.length
+                    });
+                }
+            });
+            scorers.sort((a, b) => b.goals - a.goals);
+            
+            html += '<div class="ranking-card slide-in">';
+            html += '<h4>🏆 Top Goleadores</h4>';
+            scorers.slice(0, 5).forEach((player, index) => {
+                const positionClass = index === 0 ? 'gold' : index === 1 ? 'silver' : index === 2 ? 'bronze' : '';
+                html += `
+                    <div class="ranking-item">
+                        <div class="ranking-position ${positionClass}">${index + 1}</div>
+                        <div class="ranking-info">
+                            <div class="ranking-name">#${player.dorsal} ${player.name}</div>
+                            <div class="ranking-stat">${player.shots} lanzamientos</div>
+                        </div>
+                        <div class="ranking-value">${player.goals}</div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            
+            // TOP EFECTIVIDAD
+            const efficiency = [];
+            Object.keys(playersData).forEach(dorsal => {
+                const data = gameData[dorsal];
+                if (data.length >= 3) {
+                    const goals = data.filter(d => d.result === 'gol').length;
+                    const eff = ((goals / data.length) * 100).toFixed(1);
+                    efficiency.push({
+                        dorsal,
+                        name: playersData[dorsal].name,
+                        efficiency: parseFloat(eff),
+                        shots: data.length
+                    });
+                }
+            });
+            efficiency.sort((a, b) => b.efficiency - a.efficiency);
+            
+            html += '<div class="ranking-card slide-in">';
+            html += '<h4>🎯 Top Efectividad</h4>';
+            efficiency.slice(0, 5).forEach((player, index) => {
+                const positionClass = index === 0 ? 'gold' : index === 1 ? 'silver' : index === 2 ? 'bronze' : '';
+                html += `
+                    <div class="ranking-item">
+                        <div class="ranking-position ${positionClass}">${index + 1}</div>
+                        <div class="ranking-info">
+                            <div class="ranking-name">#${player.dorsal} ${player.name}</div>
+                            <div class="ranking-stat">${player.shots} lanzamientos</div>
+                        </div>
+                        <div class="ranking-value">${player.efficiency}%</div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            
+            // PORTEROS
+            if (Object.keys(goalkeepersData).some(d => goalkeeperData[d].length > 0)) {
+                const gkStats = [];
+                Object.keys(goalkeepersData).forEach(dorsal => {
+                    const data = goalkeeperData[dorsal];
+                    if (data.length > 0) {
+                        const saves = data.filter(d => d.result === 'parada-exitosa').length;
+                        const eff = ((saves / data.length) * 100).toFixed(1);
+                        gkStats.push({
+                            dorsal,
+                            name: goalkeepersData[dorsal].name,
+                            saves,
+                            efficiency: parseFloat(eff)
+                        });
+                    }
+                });
+                gkStats.sort((a, b) => b.efficiency - a.efficiency);
+                
+                html += '<div class="ranking-card slide-in">';
+                html += '<h4>🛡️ Porteros</h4>';
+                gkStats.forEach((gk, index) => {
+                    const positionClass = index === 0 ? 'gold' : index === 1 ? 'silver' : index === 2 ? 'bronze' : '';
+                    html += `
+                        <div class="ranking-item">
+                            <div class="ranking-position ${positionClass}">${index + 1}</div>
+                            <div class="ranking-info">
+                                <div class="ranking-name">#${gk.dorsal} ${gk.name}</div>
+                                <div class="ranking-stat">${gk.saves} paradas</div>
+                            </div>
+                            <div class="ranking-value">${gk.efficiency}%</div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+            
+            html += '</div>';
+            return html;
+        }
+
+        // GENERAR ANÁLISIS POR CONTEXTOS
+        function generateContextAnalysis() {
+            const contextStats = {
+                contraataque: [],
+                posicional: [],
+                '7x6': [],
+                superioridades: [],
+                inferioridades: [],
+                'tomas-decision': []
+            };
+            
+            Object.keys(playersData).forEach(dorsal => {
+                const data = gameData[dorsal];
+                data.forEach(action => {
+                    action.contexts.forEach(context => {
+                        if (contextStats[context]) {
+                            contextStats[context].push(action);
+                        }
+                    });
+                });
+            });
+            
+            const hasContextData = Object.values(contextStats).some(arr => arr.length > 0);
+            
+            if (!hasContextData) {
+                return '';
+            }
+            
+            const contextNames = {
+                contraataque: '⚡ Contraataque',
+                posicional: '🔄 Posicional',
+                '7x6': '👥 7x6',
+                superioridades: '➕ Superioridades',
+                inferioridades: '➖ Inferioridades',
+                'tomas-decision': '🧠 Tomas de Decisión'
+            };
+            
+            const contextColors = {
+                contraataque: 'linear-gradient(135deg, #c0392b, #d35400)',
+                posicional: 'linear-gradient(135deg, #ecf0f1, #2980b9)',
+                '7x6': 'linear-gradient(135deg, #95a5a6, #34495e)',
+                superioridades: 'linear-gradient(135deg, #27ae60, #1abc9c)',
+                inferioridades: 'linear-gradient(135deg, #bdc3c7, #7f8c8d)',
+                'tomas-decision': 'linear-gradient(135deg, #ecf0f1, #95a5a6)'
+            };
+            
+            let html = '<h2 class="section-title">🎯 Análisis por Contexto de Juego</h2>';
+            html += '<div class="comparison-section">';
+            
+            Object.keys(contextStats).forEach(context => {
+                const contextData = contextStats[context];
+                
+                if (contextData.length > 0) {
+                    const totalShots = contextData.length;
+                    const goals = contextData.filter(d => d.result === 'gol').length;
+                    const saves = contextData.filter(d => d.result === 'parada').length;
+                    const misses = contextData.filter(d => d.result === 'poste-fuera').length;
+                    const efficiency = ((goals / totalShots) * 100).toFixed(1);
+                    
+                    const dist6m = contextData.filter(d => d.distance === '6m');
+                    const dist7m = contextData.filter(d => d.distance === '7m');
+                    const dist9m = contextData.filter(d => d.distance === '9m');
+                    
+                    const penetracion = contextData.filter(d => d.actionType === 'penetracion');
+                    const finta = contextData.filter(d => d.actionType === 'finta');
+                    const habilidad = contextData.filter(d => d.actionType === 'habilidad');
+                    const salto = contextData.filter(d => d.actionType === 'salto');
+                    const apoyo = contextData.filter(d => d.actionType === 'apoyo');
+                    
+                    html += `
+                        <div class="context-analysis-card fade-in">
+                            <div class="context-card-header" style="background: ${contextColors[context]};">
+                                <h3>${contextNames[context]}</h3>
+                                <div class="context-main-stats">
+                                    <div class="context-stat-big">
+                                        <div class="stat-number-big">${efficiency}%</div>
+                                        <div class="stat-label-white">Efectividad</div>
+                                    </div>
+                                    <div class="context-stat-big">
+                                        <div class="stat-number-big">${goals}/${totalShots}</div>
+                                        <div class="stat-label-white">Goles</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="context-card-body">
+                                <div class="context-mini-stats">
+                                    <div class="mini-stat success">
+                                        <div class="mini-value">${goals}</div>
+                                        <div class="mini-label">Goles</div>
+                                    </div>
+                                    <div class="mini-stat danger">
+                                        <div class="mini-value">${saves}</div>
+                                        <div class="mini-label">Paradas</div>
+                                    </div>
+                                    <div class="mini-stat warning">
+                                        <div class="mini-value">${misses}</div>
+                                        <div class="mini-label">Fallos</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="context-details">
+                                    <h5>📏 Por Distancia</h5>
+                                    <div class="context-breakdown">
+                    `;
+                    
+                    if (dist6m.length > 0) {
+                        const goals6m = dist6m.filter(d => d.result === 'gol').length;
+                        const eff6m = ((goals6m / dist6m.length) * 100).toFixed(0);
+                        html += `<span class="breakdown-item">6m: ${goals6m}/${dist6m.length} (${eff6m}%)</span>`;
+                    }
+                    if (dist7m.length > 0) {
+                        const goals7m = dist7m.filter(d => d.result === 'gol').length;
+                        const eff7m = ((goals7m / dist7m.length) * 100).toFixed(0);
+                        html += `<span class="breakdown-item">7m: ${goals7m}/${dist7m.length} (${eff7m}%)</span>`;
+                    }
+                    if (dist9m.length > 0) {
+                        const goals9m = dist9m.filter(d => d.result === 'gol').length;
+                        const eff9m = ((goals9m / dist9m.length) * 100).toFixed(0);
+                        html += `<span class="breakdown-item">9m: ${goals9m}/${dist9m.length} (${eff9m}%)</span>`;
+                    }
+                    
+                    html += `
+                                    </div>
+                                </div>
+                                
+                                <div class="context-details">
+                                    <h5>🎯 Por Tipo</h5>
+                                    <div class="context-breakdown">
+                    `;
+                    
+                    if (penetracion.length > 0) {
+                        const goalsPen = penetracion.filter(d => d.result === 'gol').length;
+                        html += `<span class="breakdown-item">Pen: ${goalsPen}/${penetracion.length}</span>`;
+                    }
+                    if (finta.length > 0) {
+                        const goalsFin = finta.filter(d => d.result === 'gol').length;
+                        html += `<span class="breakdown-item">Fin: ${goalsFin}/${finta.length}</span>`;
+                    }
+                    if (habilidad.length > 0) {
+                        const goalsHab = habilidad.filter(d => d.result === 'gol').length;
+                        html += `<span class="breakdown-item">Hab: ${goalsHab}/${habilidad.length}</span>`;
+                    }
+                    if (salto.length > 0) {
+                        const goalsSal = salto.filter(d => d.result === 'gol').length;
+                        html += `<span class="breakdown-item">Sal: ${goalsSal}/${salto.length}</span>`;
+                    }
+                    if (apoyo.length > 0) {
+                        const goalsApo = apoyo.filter(d => d.result === 'gol').length;
+                        html += `<span class="breakdown-item">Apo: ${goalsApo}/${apoyo.length}</span>`;
+                    }
+                    
+                    html += `
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+            
+            html += '</div>';
+            return html;
+        }
+
+        // GENERAR TARJETA DE JUGADOR
+        function generatePlayerCard(dorsal, player, data, errors) {
+            const goals = data.filter(d => d.result === 'gol').length;
+            const saves = data.filter(d => d.result === 'parada').length;
+            const misses = data.filter(d => d.result === 'poste-fuera').length;
+            const efficiency = data.length > 0 ? ((goals / data.length) * 100).toFixed(1) : 0;
+            
+            const dist6m = data.filter(d => d.distance === '6m');
+            const dist7m = data.filter(d => d.distance === '7m');
+            const dist9m = data.filter(d => d.distance === '9m');
+            
+            const lines = {};
+            ['A', 'B', 'C', 'D', 'E', 'F'].forEach(line => {
+                lines[line] = data.filter(d => d.line === line);
+            });
+            
+            const actionTypes = {
+                penetracion: data.filter(d => d.actionType === 'penetracion'),
+                finta: data.filter(d => d.actionType === 'finta'),
+                habilidad: data.filter(d => d.actionType === 'habilidad'),
+                salto: data.filter(d => d.actionType === 'salto'),
+                apoyo: data.filter(d => d.actionType === 'apoyo')
+            };
+            
+            const errorStats = {
+                perdida: errors.filter(e => e.type === 'perdida-balon').length,
+                tecnico: errors.filter(e => e.type === 'error-tecnico').length
+            };
+            const totalErrors = errorStats.perdida + errorStats.tecnico;
+            
+            const zones = {};
+            for (let i = 1; i <= 9; i++) {
+                zones[i] = data.filter(d => d.zone === i);
+            }
+            
+            const contexts = {
+                contraataque: data.filter(d => d.contexts.includes('contraataque')),
+                posicional: data.filter(d => d.contexts.includes('posicional')),
+                '7x6': data.filter(d => d.contexts.includes('7x6')),
+                superioridades: data.filter(d => d.contexts.includes('superioridades')),
+                inferioridades: data.filter(d => d.contexts.includes('inferioridades')),
+                'tomas-decision': data.filter(d => d.contexts.includes('tomas-decision'))
+            };
+            
+            let html = `
+                <div class="player-card fade-in">
+                    <div class="player-header">
+                        <div class="player-info">
+                            <div class="player-dorsal">#${dorsal}</div>
+                            <div class="player-details">
+                                <h3>${player.name}</h3>
+                                <p class="player-subtitle">${data.length} lanzamientos | ${totalErrors} errores</p>
+                            </div>
+                        </div>
+                        <div class="player-efficiency">
+                            <div class="efficiency-number">${efficiency}%</div>
+                            <div class="efficiency-label">Efectividad</div>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-grid">
+                        <div class="stat-box success">
+                            <span class="value">${goals}</span>
+                            <span class="label">Goles</span>
+                        </div>
+                        <div class="stat-box danger">
+                            <span class="value">${saves}</span>
+                            <span class="label">Paradas</span>
+                        </div>
+                        <div class="stat-box warning">
+                            <span class="value">${misses}</span>
+                            <span class="label">Fallos</span>
+                        </div>
+                        <div class="stat-box info">
+                            <span class="value">${data.length}</span>
+                            <span class="label">Total</span>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-grid" style="margin-bottom: 20px;">
+                        <div class="stat-box danger">
+                            <span class="value">${errorStats.perdida}</span>
+                            <span class="label">Pérdidas Balón</span>
+                        </div>
+                        <div class="stat-box danger">
+                            <span class="value">${errorStats.tecnico}</span>
+                            <span class="label">Errores Técnicos</span>
+                        </div>
+                        <div class="stat-box warning">
+                            <span class="value">${totalErrors}</span>
+                            <span class="label">Total Errores</span>
+                        </div>
+                    </div>
+            `;
+            
+            if (data.length > 0) {
+                html += `
+                    <div class="detailed-stats">
+                        <h4>📏 Por Distancia</h4>
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>Distancia</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                    <th>Progreso</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+                
+                ['6m', '7m', '9m'].forEach(dist => {
+                    const distData = dist === '6m' ? dist6m : dist === '7m' ? dist7m : dist9m;
+                    if (distData.length > 0) {
+                        const distGoals = distData.filter(d => d.result === 'gol').length;
+                        const distEff = ((distGoals / distData.length) * 100).toFixed(1);
+                        html += `
+                            <tr>
+                                <td><strong>${dist}</strong></td>
+                                <td>${distData.length}</td>
+                                <td>${distGoals}</td>
+                                <td>${distEff}%</td>
+                                <td>
+                                    <div class="progress-bar-container">
+                                        <div class="progress-bar" style="width: ${distEff}%"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    }
+                });
+                
+                html += `
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="detailed-stats">
+                        <h4>📍 Por Línea de Campo</h4>
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>Línea</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                    <th>Progreso</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+                
+                ['A', 'B', 'C', 'D', 'E', 'F'].forEach(line => {
+                    const lineData = lines[line];
+                    if (lineData.length > 0) {
+                        const lineGoals = lineData.filter(d => d.result === 'gol').length;
+                        const lineEff = ((lineGoals / lineData.length) * 100).toFixed(1);
+                        html += `
+                            <tr>
+                                <td><strong>Línea ${line}</strong></td>
+                                <td>${lineData.length}</td>
+                                <td style="color: #27ae60; font-weight: bold;">${lineGoals}</td>
+                                <td>${lineEff}%</td>
+                                <td>
+                                    <div class="progress-bar-container">
+                                        <div class="progress-bar" style="width: ${lineEff}%"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    }
+                });
+                
+                html += `
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="detailed-stats">
+                        <h4>🎯 Por Tipo de Lanzamiento</h4>
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>Tipo</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+                
+                const actionNames = {
+                    penetracion: 'Penetración',
+                    finta: 'Finta',
+                    habilidad: 'Habilidad',
+                    salto: 'Salto',
+                    apoyo: 'Apoyo'
+                };
+                
+                Object.keys(actionTypes).forEach(type => {
+                    const typeData = actionTypes[type];
+                    if (typeData.length > 0) {
+                        const typeGoals = typeData.filter(d => d.result === 'gol').length;
+                        const typeEff = ((typeGoals / typeData.length) * 100).toFixed(1);
+                        html += `
+                            <tr>
+                                <td><strong>${actionNames[type]}</strong></td>
+                                <td>${typeData.length}</td>
+                                <td>${typeGoals}</td>
+                                <td>${typeEff}%</td>
+                            </tr>
+                        `;
+                    }
+                });
+                
+                html += `
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="detailed-stats">
+                        <h4>🥅 Mapa de Calor de Zonas</h4>
+                        <div class="zone-heatmap">
+                `;
+                
+                for (let i = 1; i <= 9; i++) {
+                    const zoneData = zones[i];
+                    const zoneGoals = zoneData.filter(d => d.result === 'gol').length;
+                    const zoneEff = zoneData.length > 0 ? ((zoneGoals / zoneData.length) * 100) : 0;
+                    const color = zoneEff > 66 ? '#27ae60' : zoneEff > 33 ? '#bdc3c7' : '#e74c3c';
+                    
+                    html += `
+                        <div class="zone-cell">
+                            <div class="zone-bg" style="background: ${color};"></div>
+                            <div class="zone-number">${i}</div>
+                            <div class="zone-stats">${zoneGoals}/${zoneData.length}</div>
+                        </div>
+                    `;
+                }
+                
+                html += `
+                        </div>
+                    </div>
+                `;
+            }
+            
+            const hasContexts = Object.values(contexts).some(c => c.length > 0);
+            if (hasContexts) {
+                html += `
+                    <div class="detailed-stats">
+                        <h4>📋 Por Contexto de Juego</h4>
+                        <div class="context-stats">
+                `;
+                
+                const contextNames = {
+                    contraataque: 'Contraataque',
+                    posicional: 'Posicional',
+                    '7x6': '7x6',
+                    superioridades: 'Superioridades',
+                    inferioridades: 'Inferioridades',
+                    'tomas-decision': 'Tomas de Decisión'
+                };
+                
+                Object.keys(contexts).forEach(ctx => {
+                    const ctxData = contexts[ctx];
+                    if (ctxData.length > 0) {
+                        const ctxGoals = ctxData.filter(d => d.result === 'gol').length;
+                        const ctxEff = ((ctxGoals / ctxData.length) * 100).toFixed(1);
+                        html += `
+                            <div class="context-card">
+                                <div class="context-name">${contextNames[ctx]}</div>
+                                <div class="context-value">${ctxGoals}/${ctxData.length} (${ctxEff}%)</div>
+                            </div>
+                        `;
+                    }
+                });
+                
+                html += `
+                        </div>
+                    </div>
+                `;
+            }
+            
+            html += '</div>';
+            return html;
+        }
+
+        // GENERAR TARJETA DE PORTERO
+        function generateGoalkeeperCard(dorsal, goalkeeper, data) {
+            const saves = data.filter(d => d.result === 'parada-exitosa').length;
+            const goalsAgainst = data.filter(d => d.result === 'gol-encajado').length;
+            const efficiency = ((saves / data.length) * 100).toFixed(1);
+            
+            const zones = {};
+            for (let i = 1; i <= 9; i++) {
+                zones[i] = data.filter(d => d.zone === i);
+            }
+            
+            const lines = {};
+            ['A', 'B', 'C', 'D', 'E', 'F'].forEach(line => {
+                lines[line] = data.filter(d => d.line === line);
+            });
+            
+            const distances = {
+                '6m': data.filter(d => d.distance === '6m'),
+                '7m': data.filter(d => d.distance === '7m'),
+                '9m': data.filter(d => d.distance === '9m')
+            };
+            
+            const actionTypes = {
+                penetracion: data.filter(d => d.actionType === 'penetracion'),
+                finta: data.filter(d => d.actionType === 'finta'),
+                habilidad: data.filter(d => d.actionType === 'habilidad'),
+                salto: data.filter(d => d.actionType === 'salto'),
+                apoyo: data.filter(d => d.actionType === 'apoyo')
+            };
+            
+            let html = `
+                <div class="player-card goalkeeper-card fade-in">
+                    <div class="player-header">
+                        <div class="player-info">
+                            <div class="player-dorsal goalkeeper-dorsal">#${dorsal}</div>
+                            <div class="player-details">
+                                <h3>${goalkeeper.name}</h3>
+                                <p class="player-subtitle">Portero - ${data.length} intervenciones</p>
+                            </div>
+                        </div>
+                        <div class="player-efficiency">
+                            <div class="efficiency-number">${efficiency}%</div>
+                            <div class="efficiency-label">Efectividad</div>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-grid">
+                        <div class="stat-box success">
+                            <span class="value">${saves}</span>
+                            <span class="label">Paradas</span>
+                        </div>
+                        <div class="stat-box danger">
+                            <span class="value">${goalsAgainst}</span>
+                            <span class="label">Goles Encajados</span>
+                        </div>
+                        <div class="stat-box info">
+                            <span class="value">${data.length}</span>
+                            <span class="label">Total</span>
+                        </div>
+                        <div class="stat-box warning">
+                            <span class="value">${saves > 0 ? (data.length / saves).toFixed(1) : '0'}</span>
+                            <span class="label">Lanz/Parada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="detailed-stats">
+                        <h4>🥅 Paradas por Zona de Portería</h4>
+                        <div class="zone-heatmap">
+            `;
+            
+            for (let i = 1; i <= 9; i++) {
+                const zoneData = zones[i];
+                const zoneSaves = zoneData.filter(d => d.result === 'parada-exitosa').length;
+                const zoneEff = zoneData.length > 0 ? ((zoneSaves / zoneData.length) * 100) : 0;
+                const color = zoneEff > 50 ? '#27ae60' : zoneEff > 25 ? '#bdc3c7' : '#e74c3c';
+                
+                html += `
+                    <div class="zone-cell">
+                        <div class="zone-bg" style="background: ${color};"></div>
+                        <div class="zone-number">${i}</div>
+                        <div class="zone-stats">${zoneSaves}/${zoneData.length}</div>
+                    </div>
+                `;
+            }
+            
+            html += `
+                        </div>
+                    </div>
+                    
+                    <div class="detailed-stats">
+                        <h4>📍 Lanzamientos Recibidos por Línea de Campo</h4>
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>Línea</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Paradas</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                    <th>Progreso</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+            
+            ['A', 'B', 'C', 'D', 'E', 'F'].forEach(line => {
+                const lineData = lines[line];
+                if (lineData.length > 0) {
+                    const lineSaves = lineData.filter(d => d.result === 'parada-exitosa').length;
+                    const lineGoals = lineData.filter(d => d.result === 'gol-encajado').length;
+                    const lineEff = ((lineSaves / lineData.length) * 100).toFixed(1);
+                    html += `
+                        <tr>
+                            <td><strong>Línea ${line}</strong></td>
+                            <td>${lineData.length}</td>
+                            <td style="color: #27ae60; font-weight: bold;">${lineSaves}</td>
+                            <td style="color: #e74c3c; font-weight: bold;">${lineGoals}</td>
+                            <td>${lineEff}%</td>
+                            <td>
+                                <div class="progress-bar-container">
+                                    <div class="progress-bar" style="width: ${lineEff}%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }
+            });
+            
+            html += `
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="detailed-stats">
+                        <h4>📏 Por Distancia de Lanzamiento</h4>
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>Distancia</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Paradas</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+            
+            ['6m', '7m', '9m'].forEach(dist => {
+                const distData = distances[dist];
+                if (distData.length > 0) {
+                    const distSaves = distData.filter(d => d.result === 'parada-exitosa').length;
+                    const distGoals = distData.filter(d => d.result === 'gol-encajado').length;
+                    const distEff = ((distSaves / distData.length) * 100).toFixed(1);
+                    html += `
+                        <tr>
+                            <td><strong>${dist}</strong></td>
+                            <td>${distData.length}</td>
+                            <td style="color: #27ae60; font-weight: bold;">${distSaves}</td>
+                            <td style="color: #e74c3c; font-weight: bold;">${distGoals}</td>
+                            <td>${distEff}%</td>
+                        </tr>
+                    `;
+                }
+            });
+            
+            html += `
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="detailed-stats">
+                        <h4>🎯 Por Tipo de Lanzamiento Recibido</h4>
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>Tipo</th>
+                                    <th>Lanzamientos</th>
+                                    <th>Paradas</th>
+                                    <th>Goles</th>
+                                    <th>Efectividad</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+            
+            const actionNames = {
+                penetracion: 'Penetración',
+                finta: 'Finta',
+                habilidad: 'Habilidad',
+                salto: 'Salto',
+                apoyo: 'Apoyo'
+            };
+            
+            Object.keys(actionTypes).forEach(type => {
+                const typeData = actionTypes[type];
+                if (typeData.length > 0) {
+                    const typeSaves = typeData.filter(d => d.result === 'parada-exitosa').length;
+                    const typeGoals = typeData.filter(d => d.result === 'gol-encajado').length;
+                    const typeEff = ((typeSaves / typeData.length) * 100).toFixed(1);
+                    html += `
+                        <tr>
+                            <td><strong>${actionNames[type]}</strong></td>
+                            <td>${typeData.length}</td>
+                            <td style="color: #27ae60; font-weight: bold;">${typeSaves}</td>
+                            <td style="color: #e74c3c; font-weight: bold;">${typeGoals}</td>
+                            <td>${typeEff}%</td>
+                        </tr>
+                    `;
+                }
+            });
+            
+            html += `
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            
+            return html;
+        }
+
+        // VOLVER A PANTALLA DE CONFIGURACIÓN (actualizar equipo)
+        function goToSetupScreen() {
+            localStorage.setItem("currentGameData", JSON.stringify({
+                playersData,
+                goalkeepersData,
+                gameData,
+                goalkeeperData,
+                errorData,
+                actionHistory
+            }));
+
+            document.getElementById('gameScreen').classList.remove('active');
+            document.getElementById('setupScreen').classList.remove('hidden');
+        }
+
+        // FUNCIÓN PARA DETECTAR SI ES DISPOSITIVO MÓVIL
+        function isMobileDevice() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        }
+
+        // 🖨️ FUNCIÓN DE IMPRESIÓN MEJORADA
+        function printExecutiveReport() {
+            // Asegurarse de que el modal de estadísticas esté visible
+            const modal = document.getElementById('statsModal');
+            const statsSection = document.getElementById('statsContent');
+            
+            if (!statsSection || modal.style.display === 'none') {
+                showNotification('⚠️ Primero debes abrir las estadísticas', 'error');
+                return;
+            }
+
+            // Mensaje de preparación
+            showNotification('📄 Preparando informe para imprimir...', 'success');
+
+            // Pequeño delay para que el usuario vea el mensaje
+            setTimeout(() => {
+                window.print();
+            }, 500);
+        }
+
+        // 📱 EXPORTAR A PDF (TABLET/MÓVIL)
+        function exportToVisualPDF() {
+            try {
+                if (isMobileDevice()) {
+                    showPDFStatus('Abriendo versión para imprimir (compatible con móviles)...', 'success');
+                    
+                    const reportContent = document.getElementById('statsContent').cloneNode(true);
+                    const newWindow = window.open('', '_blank');
+                    
+                    newWindow.document.write(`
+                        <!DOCTYPE html>
+                        <html>
+                        <head>
+                            <meta charset="UTF-8">
+                            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                            <title>Informe - Panel de Seguimiento Balonmano</title>
+                            <style>
+                                * { margin: 0; padding: 0; box-sizing: border-box; }
+                                body { 
+                                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                                    line-height: 1.4; color: #333; padding: 20px;
+                                    background: white !important;
+                                }
+                                .stats-hero {
+                                    background: linear-gradient(135deg, #2980b9, #2471a3);
+                                    color: white;
+                                    padding: 30px;
+                                    border-radius: 15px;
+                                    margin-bottom: 30px;
+                                    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+                                }
+                                .stats-hero h2 {
+                                    font-size: 2rem;
+                                    margin-bottom: 20px;
+                                    text-align: center;
+                                }
+                                .section-title {
+                                    font-size: 1.5rem;
+                                    color: #2d3436;
+                                    margin: 30px 0 20px 0;
+                                    padding-left: 15px;
+                                    border-left: 5px solid #2980b9;
+                                }
+                                .player-card {
+                                    background: linear-gradient(135deg, #f8f9fa, #ffffff);
+                                    border-radius: 12px;
+                                    padding: 20px;
+                                    margin-bottom: 20px;
+                                    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+                                    border-left: 5px solid #2980b9;
+                                }
+                                .stats-table {
+                                    width: 100%;
+                                    border-collapse: collapse;
+                                    font-size: 0.9rem;
+                                }
+                                .stats-table th {
+                                    background: #dfe6e9;
+                                    padding: 12px;
+                                    text-align: left;
+                                    color: #2d3436;
+                                    font-weight: 600;
+                                }
+                                .stats-table td {
+                                    padding: 12px;
+                                    border-bottom: 1px solid #e9ecef;
+                                }
+                                .mobile-actions {
+                                    position: fixed; top: 10px; right: 10px; z-index: 1000;
+                                    background: white; padding: 10px; border-radius: 8px;
+                                    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+                                }
+                                .mobile-btn {
+                                    background: #4CAF50; color: white; border: none;
+                                    padding: 8px 16px; border-radius: 5px; cursor: pointer;
+                                    font-size: 14px; font-weight: bold; margin: 5px;
+                                }
+                                .close-btn { background: #f44336; }
+                                @media print {
+                                    .mobile-actions { display: none !important; }
+                                    table, tr, td, th {
+                                        page-break-inside: avoid !important;
+                                        break-inside: avoid !important;
+                                    }
+                                }
+                            </style>
+                        </head>
+                        <body>
+                            <div class="mobile-actions">
+                                <button class="mobile-btn" onclick="window.print()">📱 Imprimir</button>
+                                <button class="mobile-btn close-btn" onclick="window.close()">✕ Cerrar</button>
+                            </div>
+                            ${reportContent.outerHTML}
+                        </body>
+                        </html>
+                    `);
+                    newWindow.document.close();
+                    
+                    setTimeout(() => {
+                        showPDFStatus('Usa el botón "Imprimir" en la nueva ventana y selecciona "Guardar como PDF"', 'success');
+                    }, 1000);
+                    
+                    return;
+                }
+
+                showPDFStatus('Generando PDF con formato visual...', 'success');
+                
+                const opt = {
+                    margin: [10, 10, 10, 10],
+                    filename: `Informe_Balonmano_${new Date().toISOString().slice(0,10)}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { 
+                        scale: 3,
+                        useCORS: true,
+                        allowTaint: true,
+                        scrollX: 0,
+                        scrollY: 0,
+                        windowWidth: document.body.scrollWidth
+                    },
+                    pagebreak: {
+                        mode: ['avoid-all', 'css', 'legacy'],
+                        before: '.section-title',
+                        after: '.report-section'
+                    },
+                    jsPDF: { 
+                        unit: 'mm', 
+                        format: 'a4', 
+                        orientation: 'portrait' 
+                    }
+                };
+
+                const reportContent = document.getElementById('statsContent');
+                const exportContent = reportContent.cloneNode(true);
+                exportContent.classList.add('pdf-export-content');
+                
+                const tempContainer = document.createElement('div');
+                tempContainer.style.position = 'absolute';
+                tempContainer.style.left = '-9999px';
+                tempContainer.style.top = '-9999px';
+                tempContainer.style.width = '210mm';
+                tempContainer.appendChild(exportContent);
+                document.body.appendChild(tempContainer);
+
+                html2pdf().set(opt).from(exportContent).save().then(() => {
+                    showPDFStatus('PDF exportado correctamente con formato visual', 'success');
+                    document.body.removeChild(tempContainer);
+                }).catch((error) => {
+                    console.error('Error al generar PDF:', error);
+                    showPDFStatus('Error al generar el PDF', 'error');
+                    document.body.removeChild(tempContainer);
+                });
+
+            } catch (error) {
+                console.error('Error al exportar PDF:', error);
+                showPDFStatus('Error al exportar el PDF', 'error');
+            }
+        }
+
+        function showPDFStatus(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `pdf-status ${type}`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // CERRAR MODAL
+        function closeModal() {
+            document.getElementById('statsModal').style.display = 'none';
+        }
+
+        // Cerrar modal al hacer clic fuera
+        window.onclick = function(event) {
+            const modal = document.getElementById('statsModal');
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+    </script>
+</body>
+</html>
